@@ -1056,13 +1056,15 @@ const ETF_NAMES = {
   BND:  { name: "Vanguard Total Bond Market ETF",   sub: "US investment-grade bonds \u00b7 ~3.5% yield" },
   VTWO: { name: "Vanguard Russell 2000 ETF",        sub: "US small-cap stocks" },
   IYJ:  { name: "iShares US Industrials ETF",       sub: "US industrial sector" },
+  GLD:  { name: "SPDR Gold Shares",                 sub: "Physical gold bullion \u00b7 no yield" },
+  UUP:  { name: "Invesco DB US Dollar Index Bullish", sub: "US dollar vs six major currencies" },
 };
-const TICKERS = ["SCHD","VTI","QQQ","IVV","VPU","IYF","SMH","VGT","XLE","DVY","IYT","BND","VTWO","IYJ"];
+const TICKERS = ["SCHD","VTI","QQQ","IVV","VPU","IYF","SMH","VGT","XLE","DVY","IYT","BND","VTWO","IYJ","GLD","UUP"];
 const COLORS  = {
   SCHD:"#22c55e", VTI:"#3b82f6",  QQQ:"#a855f7",  IVV:"#06b6d4",
   VPU:"#14b8a6",  IYF:"#eab308",  SMH:"#ef4444",  VGT:"#8b5cf6",
   XLE:"#f97316",  DVY:"#84cc16",  IYT:"#f472b6",  BND:"#cbd5e1",
-  VTWO:"#6366f1", IYJ:"#b45309"
+  VTWO:"#6366f1", IYJ:"#b45309",  GLD:"#fde68a",  UUP:"#e879f9"
 };
 // ETFs whose first Yahoo Finance data month is after DATA_START.
 // Only entries needed for tickers with gaps; others are fully available from Jan 2004.
@@ -1073,6 +1075,8 @@ const ETF_INCEPTION = {
   IYT:  { year: 2004, month: 2 },  // Feb 2004 — Jan 2004 return is null
   BND:  { year: 2007, month: 5 },  // May 2007 — fund launched Apr 2007
   VTWO: { year: 2010, month: 10 }, // Oct 2010 — fund launched Sep 2010
+  GLD:  { year: 2004, month: 12 }, // Dec 2004 — fund launched Nov 2004
+  UUP:  { year: 2007, month: 4 },  // Apr 2007 — first monthly return in the Yahoo Finance data
 };
 const DATA_START_YEAR = 2004;
 const DATA_START_MONTH = 1;

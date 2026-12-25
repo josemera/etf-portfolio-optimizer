@@ -22,10 +22,12 @@ A self-contained browser tool for backtesting ETF portfolios, selecting an ETF u
 | BND | Vanguard Total Bond Market ETF | US investment-grade bonds · ~3.5% yield |
 | VTWO | Vanguard Russell 2000 ETF | US small-cap stocks |
 | IYJ | iShares US Industrials ETF | Industrial sector |
+| GLD | SPDR Gold Shares | Gold bullion · diversifier, no yield |
+| UUP | Invesco DB US Dollar Index Bullish Fund | US dollar vs six major currencies · diversifier |
 
 The app's monthly total return data (`data/monthly_returns.json`) covers **Jan 2004-Nov 2026** (275 months per ETF) as of the latest refresh.
 
-**Not every ETF has data for the full range.** Most of the universe has complete Yahoo Finance history from Jan 2004, but several ETFs start later: BND's first monthly return is **May 2007**, VTWO's is **Oct 2010**, SCHD's is **Nov 2011**, and VPU, VGT and IYT's is **Feb 2004** — earlier months are stored as null and treated as unavailable. When the selected backtest start date predates an ETF's first data month, the app automatically deselects that ETF (its row in the Universe table turns amber); it becomes selectable again once the start date moves past its inception. The default backtest start is **Jan 2012**, at which point all 14 ETFs are available.
+**Not every ETF has data for the full range.** Most of the universe has complete Yahoo Finance history from Jan 2004, but several ETFs start later: GLD's first monthly return is **Dec 2004**, UUP's is **Apr 2007**, BND's is **May 2007**, VTWO's is **Oct 2010**, SCHD's is **Nov 2011**, and VPU, VGT and IYT's is **Feb 2004** — earlier months are stored as null and treated as unavailable. When the selected backtest start date predates an ETF's first data month, the app automatically deselects that ETF (its row in the Universe table turns amber); it becomes selectable again once the start date moves past its inception. The default backtest start is **Jan 2012**, at which point all 16 ETFs are available.
 
 ---
 
@@ -45,7 +47,7 @@ On wide screens, drag the divider between the centre and the Optimizer panel to 
 
 ### 1. Build the ETF Universe
 
-1. Set **Start** (month and year) for the backtest period (selectable back to Jan 2004; defaults to Jan 2012). Starting before Nov 2011 auto-deselects SCHD, before Oct 2010 also VTWO, and before May 2007 also BND, since none has earlier data; starting at Jan 2004 also auto-deselects VPU, VGT and IYT, whose first monthly return is Feb 2004. Those rows turn amber and read `No data before <month>`. If you later move the start date forward again, tick the ETF to add it back.
+1. Set **Start** (month and year) for the backtest period (selectable back to Jan 2004; defaults to Jan 2012). Starting before Nov 2011 auto-deselects SCHD, before Oct 2010 also VTWO, before May 2007 also BND, before Apr 2007 also UUP, and before Dec 2004 also GLD, since none has earlier data; starting at Jan 2004 also auto-deselects VPU, VGT and IYT, whose first monthly return is Feb 2004. Those rows turn amber and read `No data before <month>`. If you later move the start date forward again, tick the ETF to add it back.
 2. Tick or untick the checkboxes in the **Universe** table to **select or deselect** the ETFs the backtest and optimizer use.
 3. At least **2 ETFs must remain selected**. The last two checkboxes are locked.
 4. Any selection change resets the portfolio to **equal weights** across the selected ETFs.
@@ -58,7 +60,7 @@ Hover a ticker to see the fund's full name and descriptor, and the value, total 
 Two settings in the **top bar** decide how weights are held. They apply to the main backtest **and** to all three optimizer modes, and changing either clears stale optimizer results.
 
 - **Rebalance**
-  - **None (buy & hold)** — the default. Weights are *starting* weights and drift with performance. Equal weight across all 14 ETFs from Jan 2012 is about 28% SMH today; the note under the Universe table and the Summary tab both say so.
+  - **None (buy & hold)** — the default. Weights are *starting* weights and drift with performance. Equal weight across all 16 ETFs from Jan 2012 is about 27% SMH today; the note under the Universe table and the Summary tab both say so.
   - **Annual** — reset to the target weights at each December close.
   - **Quarterly** — reset at each March/June/September/December close.
 - **Cost (bps of amount traded)** — charged on every dollar bought or sold when rebalancing (and, in walk-forward mode, when switching allocations). `10` means 0.10%. Default `0`, capped at `500`. Buy & hold never trades, so it never pays.
@@ -198,7 +200,7 @@ Controls:
 - **Rebalance** and **Cost** come from the top bar: each yearly switch of allocation pays the trading cost on what it buys and sells, and *Quarterly* also rebalances to target inside each hold year
 - **Lookback Window** — training length per step
 - **Universe Mode**:
-  - **Fixed** (default) — the simulation starts at the first January where **every** selected ETF has full lookback history (all 14 selected with a 60-month lookback → Jan 2017). The universe is constant across the curve, so results are directly comparable.
+  - **Fixed** (default) — the simulation starts at the first January where **every** selected ETF has full lookback history (all 16 selected with a 60-month lookback → Jan 2017). The universe is constant across the curve, so results are directly comparable.
   - **Dynamic** — starts earlier, at the first January where **at least 2** selected ETFs have full lookback history; ETFs join the universe as their history matures (flagged with a vertical "enters universe" marker on the chart and a per-step universe count in the table). If another ETF's history would mature mid-hold-year, the start is rounded forward to the next January so each step's universe is stable (e.g. with SCHD deselected and a 60-month lookback, Feb 2009 is the first feasible month; the run anchors at Jan 2010).
 - **Benchmarks** (all on by default; checkboxes only toggle display):
   - **Equal weight, annual rebalance** — reset to equal weights at each step
@@ -212,7 +214,7 @@ The **Out-of-sample check** under the Universe table keeps the headline of the l
 
 **Rebalance-month sensitivity.** A single January-anchored path is one draw: re-optimizing in a different month can give a very different result from the same method. So the run is repeated eleven more times with the rebalance month shifted to February … December, and all twelve are compared over the span they share, each against equal weight rebalanced in that same month. The table shows every month plus the range, the median, and how many of the twelve beat equal weight. It is skipped when the shared span would be under two years.
 
-**Do not expect the walk-forward strategy to beat equal weight.** With all 14 ETFs selected (`w=1`, 60-month lookback, buy & hold, data through Nov 2026) the January run scores 0.75 against 0.64 for annually rebalanced equal weight — but across the twelve rebalance months the score ranges from 0.28 to 0.78 with a median of 0.56, and beats equal weight in 5 of 12. January is close to the luckiest month. That is the point of the mode: the optimizer describes the past; it does not predict. Results are deterministic — the same inputs give the same numbers every run.
+**Do not read a walk-forward win as proof that the optimizer predicts.** With GLD and UUP deselected (the other 14 ETFs, `w=1`, 60-month lookback, buy & hold, data through Nov 2026) the January run scores 0.75 against 0.64 for annually rebalanced equal weight — but across the twelve rebalance months the score ranges from 0.28 to 0.78 with a median of 0.56, and beats equal weight in 5 of 12. January is close to the luckiest month. With all 16 selected it beats equal weight in all 12 months (median score 1.23 against 0.69), but by a different route: it holds mostly UUP and GLD, which cuts the drawdown to 4–9% against 19% for equal weight, and the return to about 7% a year against 13.5%. The score rewards that trade at `w=1`; whether you want it is a separate question. Either way the optimizer describes the past; it does not predict. Results are deterministic — the same inputs give the same numbers every run.
 
 ### 7. Save and Switch Setups
 
@@ -231,7 +233,7 @@ Only inputs are saved. Optimizer results are cleared when you switch, so run the
 
 ### Return Data
 
-Monthly total returns include price appreciation and dividends reinvested, sourced from Yahoo Finance adjusted close prices. The dataset contains **275 monthly points per ETF** (Jan 2004-Nov 2026); months before an ETF's first data month (SCHD from Nov 2011; VTWO from Oct 2010; BND from May 2007; VPU, VGT and IYT from Feb 2004) are stored as null.
+Monthly total returns include price appreciation and dividends reinvested, sourced from Yahoo Finance adjusted close prices. The dataset contains **275 monthly points per ETF** (Jan 2004-Nov 2026); months before an ETF's first data month (SCHD from Nov 2011; VTWO from Oct 2010; BND from May 2007; UUP from Apr 2007; GLD from Dec 2004; VPU, VGT and IYT from Feb 2004) are stored as null.
 
 ### Date Range Policy
 
@@ -272,7 +274,7 @@ The main backtest period and the optimizer training period are intentionally sep
 
 With a small ETF universe and a fixed historical sample, the optimizer is prone to overfitting. Concentrated outputs should be interpreted as "worked best in this sample" rather than "should be held going forward."
 
-Two things make this worse here. The score surface is flat — very different allocations score within a few percent of each other, so the "optimum" is weakly identified. And the universe is close to one asset: the thirteen equity ETFs have an average pairwise correlation near 0.67 (VTI and IVV are effectively the same fund, QQQ and VGT nearly so), which makes the split between near-duplicates arbitrary. The Correlation tab shows this for whatever universe is selected.
+Two things make this worse here. The score surface is flat — very different allocations score within a few percent of each other, so the "optimum" is weakly identified. And most of the universe is close to one asset: the thirteen equity ETFs have an average pairwise correlation near 0.67 (VTI and IVV are effectively the same fund, QQQ and VGT nearly so), which makes the split between near-duplicates arbitrary. Only BND, GLD and UUP move differently, so a drawdown-averse setting leans on them heavily. The Correlation tab shows this for whatever universe is selected.
 
 ### What the Optimizer Does Not Know
 
@@ -288,7 +290,7 @@ Two things make this worse here. The score surface is flat — very different al
 A single optimizer output is often less useful than separating the problem into two buckets:
 
 **Bucket 1 — Safety / Diversification**  
-Lower drawdown, broader diversification. SCHD + VPU + DVY or other defensive mixes. Higher `w` settings tend to approximate this.
+Lower drawdown, broader diversification. SCHD + VPU + DVY or other defensive mixes, with BND, GLD or UUP as the holdings that do not move with stocks. Higher `w` settings tend to approximate this.
 
 **Bucket 2 — Growth**  
 Higher CAGR, higher tolerated volatility. SMH + QQQ or VGT. Lower `w` settings tend to approximate this.
