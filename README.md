@@ -155,7 +155,7 @@ To use it:
 4. Set the risk slider.
 5. Use **Max allocation / ETF** to cap concentration (10%-100%).
 6. Use **Min allocation / selected ETF** (`0%`-`20%` in `5%` steps) if you want every selected ETF to keep at least a minimum weight.
-7. Optionally set a **Max DD filter** as a hard ceiling: the optimizer only returns portfolios whose drawdown stays under it, and reports when none can.
+7. Optionally set hard limits. **Min CAGR (%/yr)** is a floor on return and **Max DD filter** is a ceiling on drawdown; both are measured over the optimization window. The optimizer only returns portfolios inside the limits you set (the optimum, the frontier and the sampled cloud), and reports when none can. Leave Min CAGR blank for no floor. At the default `w=1` the score often settles on a low-return, low-drawdown mix; a Min CAGR turns the question into "the smallest drawdown that still earns at least this much".
 8. Click **Run Optimizer**.
 9. The optimum becomes scenario **B**. The **efficient frontier** chart plots max drawdown across and CAGR up, so up and to the left is better; it marks the optimum (★), B, and where **A** sits over the same window. Click any point to preview it as B instead. Moving the risk slider after a run highlights the best already-computed portfolio for the new `w`; click **Run Optimizer** again for an exact answer.
 10. Click **Make B active** to make the previewed allocation the active backtest portfolio, or **Discard B** to drop the preview and keep the run. **Clear** removes the run and resets the controls.

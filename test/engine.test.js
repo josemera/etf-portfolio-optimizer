@@ -206,6 +206,24 @@ test('optimizer: max-drawdown ceiling is a hard constraint', () => {
   assert.equal(E.optimizeScore(K, 1, { maxDD: 0.01 }), null);   // nothing can satisfy this
 });
 
+test('optimizer: minimum CAGR is a hard constraint', () => {
+  const K = E.makeKernel(cum, TICKERS, START, LEN);
+  const top = E.optimizeScore(K, 0);          // highest CAGR available
+  const calm = E.optimizeScore(K, 3);         // drawdown-averse: gives up return
+  const floor = (calm.cagr + top.cagr) / 2;
+  assert.ok(calm.cagr < floor);
+  const held = E.optimizeScore(K, 3, { minCagr: floor });
+  assert.ok(held && held.cagr >= floor);
+  assert.ok(held.dd > calm.dd);               // the floor costs drawdown
+  assert.equal(E.optimizeScore(K, 1, { minCagr: top.cagr + 5 }), null);   // out of reach
+  // Combined with a drawdown ceiling that the floor cannot live under
+  assert.equal(E.optimizeScore(K, 1, { minCagr: floor, maxDD: calm.dd * 0.9 }), null);
+  const front = E.efficientFrontier(K, { points: 8, randomStarts: 4, kicks: 20, minCagr: floor });
+  assert.ok(front.length >= 1);
+  for (const p of front) assert.ok(p.cagr >= floor);
+  assert.deepEqual(E.efficientFrontier(K, { points: 6, randomStarts: 2, kicks: 10, minCagr: top.cagr + 5 }), []);
+});
+
 test('efficientFrontier is ordered, non-dominated and spans min-drawdown to max-CAGR', () => {
   const K = E.makeKernel(cum, TICKERS, START, LEN);
   const front = E.efficientFrontier(K, { points: 8, randomStarts: 4, kicks: 20 });

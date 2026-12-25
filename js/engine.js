@@ -462,37 +462,55 @@ export function optimize(K, objective, opts = {}) {
 
 const INFEASIBLE = -1e12;
 
-/** Objective for CAGR / DD^w with an optional hard drawdown ceiling (feasibility first). */
-export function scoreObjective(w, maxDD = Infinity) {
-  return (cagr, dd) => (dd > maxDD ? INFEASIBLE - (dd - maxDD) : scoreFunc(cagr, dd, w));
+/** How far a portfolio is outside the hard limits, in percentage points (0 when inside). */
+function violation(cagr, dd, maxDD, minCagr) {
+  return Math.max(0, dd - maxDD) + Math.max(0, minCagr - cagr);
 }
 
-/** Optimize the app's score. Returns {w, cagr, dd, score} or null if nothing satisfies maxDD. */
+/**
+ * Objective for CAGR / DD^w with optional hard limits: a drawdown ceiling and a CAGR
+ * floor. Feasibility comes first; outside the limits, closer to them scores higher.
+ */
+export function scoreObjective(w, maxDD = Infinity, minCagr = -Infinity) {
+  return (cagr, dd) => {
+    const v = violation(cagr, dd, maxDD, minCagr);
+    return v > 0 ? INFEASIBLE - v : scoreFunc(cagr, dd, w);
+  };
+}
+
+/**
+ * Optimize the app's score. Returns {w, cagr, dd, score}, or null if nothing satisfies
+ * both maxDD and minCagr.
+ */
 export function optimizeScore(K, w, opts = {}) {
-  const { maxDD = Infinity } = opts;
-  const r = optimize(K, scoreObjective(w, maxDD), opts);
-  if (!r || r.dd > maxDD) return null;
+  const { maxDD = Infinity, minCagr = -Infinity } = opts;
+  const r = optimize(K, scoreObjective(w, maxDD, minCagr), opts);
+  if (!r || violation(r.cagr, r.dd, maxDD, minCagr) > 0) return null;
   return { w: r.w, cagr: r.cagr, dd: r.dd, score: scoreFunc(r.cagr, r.dd, w) };
 }
 
 /**
  * The true efficient frontier of the window: for a ladder of drawdown ceilings, the
  * highest-CAGR portfolio that stays under each one. Runs from the minimum-drawdown
- * portfolio to the maximum-CAGR portfolio; dominated results are dropped.
+ * portfolio to the maximum-CAGR portfolio; dominated results are dropped. With maxDD
+ * or minCagr set, only the part of the frontier inside those limits is returned.
  */
 export function efficientFrontier(K, opts = {}) {
-  const { points = 12, maxDD = Infinity, randomStarts = 8 } = opts;
+  const { points = 12, maxDD = Infinity, minCagr = -Infinity, randomStarts = 8 } = opts;
   const solve = (objective, warm) => optimize(K, objective, { ...opts, randomStarts, warm });
+  const feasible = r => violation(r.cagr, r.dd, maxDD, minCagr) === 0;
   const capped = (cagr, dd) => (dd > maxDD ? INFEASIBLE - (dd - maxDD) : cagr);
   const top = solve(capped, []);
-  if (!top || top.dd > maxDD) return [];
-  const low = solve((cagr, dd) => -dd + 1e-6 * cagr, []);
+  if (!top || !feasible(top)) return [];
+  // Lowest drawdown that still earns the CAGR floor; the top portfolio is a feasible start.
+  const low = solve((cagr, dd) => (cagr < minCagr ? INFEASIBLE - (minCagr - cagr) : -dd + 1e-6 * cagr), [top.w]);
+  if (!feasible(low)) return paretoFront([{ w: top.w, cagr: top.cagr, dd: top.dd }]);
   const found = [low, top];
   let warm = low.w;
   for (let k = 1; k < points - 1; k++) {
     const ceiling = low.dd + (top.dd - low.dd) * k / (points - 1);
     const r = solve((cagr, dd) => (dd > ceiling ? INFEASIBLE - (dd - ceiling) : cagr), [warm, top.w]);
-    if (r && r.dd <= ceiling + 1e-9) { found.push(r); warm = r.w; }
+    if (r && r.dd <= ceiling + 1e-9 && r.cagr >= minCagr) { found.push(r); warm = r.w; }
   }
   return paretoFront(found.map(r => ({ w: r.w, cagr: r.cagr, dd: r.dd })));
 }

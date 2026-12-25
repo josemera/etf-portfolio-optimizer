@@ -291,7 +291,8 @@
   .ctl-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--txt-dim); }
   .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .field > label, .field > .field-label { font-size: 12px; color: var(--txt-dim); }
-  .field select { width: 100%; min-width: 0; }
+  .field select, .field input[type="number"] { width: 100%; min-width: 0; }
+  .field input[type="number"] { text-align: left; }
   .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .date-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .optimizer-subnote { font-size: 12px; line-height: 1.4; color: var(--txt-dim); }
@@ -752,7 +753,7 @@
             <div class="pane-sub">
               <div class="opt-desc">Maximizes CAGR / MaxDrawdown^w across the selected ETFs, over the optimizer start date and window below.</div>
               <span class="help-tip" tabindex="0" role="note" aria-label="Single-period optimizer help">?
-                <span class="help-tip-popup">Runs the main optimizer on the currently selected ETF universe. Configure the optimizer start date, optimization window, risk preference, max allocation cap, min allocation floor, and optional max drawdown ceiling. The optimizer scores portfolios using CAGR divided by Max Drawdown raised to the current risk weight, under the Rebalance and Cost settings in the top bar. The solver is deterministic: the same inputs always return the same allocation. The chart also traces the efficient frontier (the highest CAGR available at each drawdown level) over a cloud of sampled portfolios. The result is previewed as scenario B until you make it active.</span>
+                <span class="help-tip-popup">Runs the main optimizer on the currently selected ETF universe. Configure the optimizer start date, optimization window, risk preference, max allocation cap, min allocation floor, and the optional limits: a minimum CAGR and a max drawdown ceiling. A limit removes every portfolio outside it, so the optimum, the frontier and the sampled cloud all stay inside. The optimizer scores portfolios using CAGR divided by Max Drawdown raised to the current risk weight, under the Rebalance and Cost settings in the top bar. The solver is deterministic: the same inputs always return the same allocation. The chart also traces the efficient frontier (the highest CAGR available at each drawdown level) over a cloud of sampled portfolios. The result is previewed as scenario B until you make it active.</span>
               </span>
             </div>
             <div class="ctl">
@@ -797,18 +798,22 @@
                 </select>
               </div>
             </div>
+            <div class="field">
+              <label for="optWindow">Optimization window</label>
+              <select id="optWindow" onchange="onOptWindowChange()">
+                <option value="full">Full Period</option>
+                <option value="12">12 months</option>
+                <option value="24">24 months</option>
+                <option value="36">36 months</option>
+                <option value="60">60 months</option>
+                <option value="84">84 months</option>
+                <option value="120">120 months</option>
+              </select>
+            </div>
             <div class="field-row">
               <div class="field">
-                <label for="optWindow">Optimization window</label>
-                <select id="optWindow" onchange="onOptWindowChange()">
-                  <option value="full">Full Period</option>
-                  <option value="12">12 months</option>
-                  <option value="24">24 months</option>
-                  <option value="36">36 months</option>
-                  <option value="60">60 months</option>
-                  <option value="84">84 months</option>
-                  <option value="120">120 months</option>
-                </select>
+                <label for="minCagrFilter" title="Only return portfolios whose CAGR over the optimization window is at least this">Min CAGR (%/yr)</label>
+                <input type="number" id="minCagrFilter" min="0" max="100" step="0.5" placeholder="none" inputmode="decimal">
               </div>
               <div class="field">
                 <label for="maxDDFilter">Max DD filter</label>
@@ -1580,6 +1585,7 @@ function resetOptimizerControls(){
   document.getElementById("optStartYear").value = document.getElementById("startYear").value;
   document.getElementById("optWindow").value = "full";
   document.getElementById("maxDDFilter").value = "";
+  document.getElementById("minCagrFilter").value = "";
   syncOptimizerDateControls();
   onSliderChange();
   onMaxTickerChange();
@@ -2531,6 +2537,8 @@ async function runOptimizer(){
 
   const maxDDInput = parseFloat(document.getElementById("maxDDFilter").value);
   const maxDDThreshold = isNaN(maxDDInput) ? Infinity : maxDDInput;
+  const minCagrInput = parseFloat(document.getElementById("minCagrFilter").value);
+  const minCagrThreshold = isNaN(minCagrInput) ? -Infinity : minCagrInput;
   const maxUnits = +document.getElementById("maxTickerSlider").value;
   const minUnits = +document.getElementById("minTickerSlider").value;
   if(!hasFeasibleMinMax(activeTickers, minUnits, maxUnits)){
@@ -2542,12 +2550,15 @@ async function runOptimizer(){
 
   status.textContent = "Solving for the optimum\u2026";
   fill.style.width = "10%"; await tick();
-  const limits = {cap:maxUnits, floor:minUnits, maxDD:maxDDThreshold};
+  const limits = {cap:maxUnits, floor:minUnits, maxDD:maxDDThreshold, minCagr:minCagrThreshold};
   const K = Engine.makeKernel(CUM, activeTickers, startIdx, windowLen, simOpts());
   const opt = Engine.optimizeScore(K, w, {...limits, ...MAIN_SOLVER});
   if(!opt){
     fill.style.width = "100%";
-    finish("No portfolio stays within that max drawdown limit.");
+    const hasDD = maxDDThreshold < Infinity, hasCagr = minCagrThreshold > -Infinity;
+    finish(hasDD && hasCagr ? "No portfolio meets that minimum CAGR while staying within the max drawdown limit."
+      : hasCagr ? "No portfolio reaches that minimum CAGR."
+      : "No portfolio stays within that max drawdown limit.");
     return;
   }
 
@@ -2562,12 +2573,15 @@ async function runOptimizer(){
   const points = [];
   for(const units of Engine.samplePortfolios(activeTickers.length, FRONTIER_SAMPLES, {cap:maxUnits, floor:minUnits})){
     const r = K.evaluate(units);
-    if(r.dd <= maxDDThreshold) points.push({cagr:r.cagr, dd:r.dd, alloc:allocFromUnits(activeTickers, units)});
+    if(r.dd <= maxDDThreshold && r.cagr >= minCagrThreshold) points.push({cagr:r.cagr, dd:r.dd, alloc:allocFromUnits(activeTickers, units)});
   }
   // Non-dominated set of everything evaluated: the solved frontier, the optimum and the samples.
   const frontier = Engine.paretoFront([...solved, optPoint, ...points]);
 
-  const filteredNote = maxDDThreshold < Infinity ? ` (DD \u2264 ${maxDDThreshold}%)` : "";
+  const filters = [];
+  if(maxDDThreshold < Infinity) filters.push(`DD \u2264 ${maxDDThreshold}%`);
+  if(minCagrThreshold > -Infinity) filters.push(`CAGR \u2265 ${minCagrThreshold}%`);
+  const filteredNote = filters.length ? ` (${filters.join(", ")})` : "";
   fill.style.width = "100%";
   finish(`Done \u2014 optimum for w=${w.toFixed(1)}, ${frontier.length}-point efficient frontier, ${points.length} sampled portfolios${filteredNote}. Same inputs always give the same result.`);
 
@@ -3434,7 +3448,7 @@ function clearWalkforwardAnalysis(){
 // makes existing setups fall back to the default for it.
 const SETUP_CONTROLS = [
   "startMonth", "startYear", "rebalanceFreq", "tradeCostBps",
-  "riskSlider", "maxTickerSlider", "minTickerSlider", "optStartMonth", "optStartYear", "optWindow", "maxDDFilter",
+  "riskSlider", "maxTickerSlider", "minTickerSlider", "optStartMonth", "optStartYear", "optWindow", "maxDDFilter", "minCagrFilter",
   "rwRiskSlider", "rwMaxTickerSlider",
   "wfRiskSlider", "wfMaxTickerSlider", "wfLookback", ...Object.values(WF_BENCH_CHECKBOX)
 ];
