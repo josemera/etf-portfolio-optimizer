@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "update-data":   "node scripts/update-data.js",
-    "validate-data": "node scripts/validate-data.js"
+    "validate-data": "node scripts/validate-data.js",
+    "test":          "node --test"
   },
   "dependencies": {
     "yahoo-finance2": "^3.14.0"

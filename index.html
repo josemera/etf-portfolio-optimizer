@@ -1312,7 +1312,7 @@
             <div class="panel-title">Portfolio Inputs</div>
           </div>
           <span class="help-tip" aria-label="Portfolio Inputs help">?
-            <span class="help-tip-popup">Set the main backtest start month and year. This controls the evaluation period used by the primary chart, metrics, and tables. Use Reset to Equal Weights to restore equal percentage weights across the currently selected ETF universe.</span>
+            <span class="help-tip-popup">Set the main backtest start month and year. This controls the evaluation period used by the primary chart, metrics, and tables. Rebalancing chooses how the weights are held: None lets them drift (buy &amp; hold), Annual resets them to target each January, Quarterly each Jan/Apr/Jul/Oct. Trading cost is charged on every dollar bought or sold when rebalancing (10 bps = 0.10%). Both settings also apply to the optimizer, rolling and walk-forward tabs. Use Reset to Equal Weights to restore equal percentage weights across the currently selected ETF universe.</span>
           </span>
         </div>
         <div class="controls">
@@ -1343,6 +1343,18 @@
                   <option value="2025">2025</option><option value="2026">2026</option>
                 </select>
               </div>
+            </div>
+            <div class="control-group">
+              <label for="rebalanceFreq">Rebalancing</label>
+              <select id="rebalanceFreq" onchange="onBacktestSettingChange()">
+                <option value="none" selected>None (buy &amp; hold)</option>
+                <option value="annual">Annual</option>
+                <option value="quarterly">Quarterly</option>
+              </select>
+            </div>
+            <div class="control-group numeric-control">
+              <label for="tradeCostBps">Trading cost (bps of amount traded)</label>
+              <input type="number" id="tradeCostBps" min="0" max="500" step="1" value="0" onchange="onBacktestSettingChange()">
             </div>
             <div class="control-group control-group-full">
               <label>&nbsp;</label>
@@ -1411,7 +1423,7 @@
                 <div class="panel-title">Main Run Controls</div>
               </div>
               <span class="help-tip" aria-label="Main Run Controls help">?
-                <span class="help-tip-popup">Runs the main optimizer on the currently selected ETF universe. Configure the optimizer start date, optimization window, risk slider, max allocation cap, min allocation floor, and optional max drawdown filter. The optimizer scores portfolios using CAGR divided by Max Drawdown raised to the current risk weight.</span>
+                <span class="help-tip-popup">Runs the main optimizer on the currently selected ETF universe. Configure the optimizer start date, optimization window, risk slider, max allocation cap, min allocation floor, and optional max drawdown filter. The optimizer scores portfolios using CAGR divided by Max Drawdown raised to the current risk weight, under the Rebalancing and Trading cost settings in Portfolio Inputs. The solver is deterministic: the same inputs always return the same allocation. The chart also traces the efficient frontier (the highest CAGR available at each drawdown level) over a cloud of sampled portfolios.</span>
               </span>
             </div>
             <div class="opt-panel compact-panel optimizer-controls-grid">
@@ -1529,7 +1541,7 @@
             </div>
             <div class="frontier-wrap">
               <canvas id="frontierChart" height="300" style="cursor:crosshair"></canvas>
-              <div class="frontier-hint">Click any dot to preview that allocation &nbsp;&middot;&nbsp; &#9733; = hill-climb optimum</div>
+              <div class="frontier-hint">Click any dot to preview that allocation &nbsp;&middot;&nbsp; &#9733; = optimum for the risk setting used in the run &nbsp;&middot;&nbsp; line = best CAGR at each drawdown level</div>
             </div>
           </section>
         </div>
@@ -1542,7 +1554,7 @@
                 <div class="panel-title">Window Analysis</div>
               </div>
               <span class="help-tip" aria-label="Window Analysis help">?
-                <span class="help-tip-popup">Runs the same optimizer logic across rolling 5-year windows starting at 2012–16 and stepping annually through the latest complete 5-year span, using the currently selected ETF universe. Results include average allocation, allocation stability, consistency, window charts, and the full rolling results table.</span>
+                <span class="help-tip-popup">Runs the same optimizer logic across rolling 5-year windows starting at 2012–16 and stepping annually through the latest complete 5-year span, using the currently selected ETF universe. Results include average allocation, allocation stability, consistency, window charts, and the full rolling results table. Each window's optimum is chosen with hindsight; the Average row instead shows how the single average allocation did when held unchanged in every window. Consecutive windows share four of their five years, so stability and consistency are not independent observations.</span>
               </span>
             </div>
             <div class="opt-panel compact-panel rolling-controls-grid">
@@ -1612,7 +1624,7 @@
                 <div class="panel-title">Out-of-Sample Simulation</div>
               </div>
               <span class="help-tip" aria-label="Walk-Forward help">?
-                <span class="help-tip-popup">Simulates actually following the optimizer: each January it re-optimizes on the trailing lookback window, holds that allocation out-of-sample for 12 months, and repeats &mdash; chaining the results into one equity curve compared against benchmarks. Fixed universe starts at the first January where every selected ETF has full lookback history. Dynamic universe starts at the first January with at least 2 eligible ETFs whose universe is stable through the hold year (a mid-year joiner rounds the start forward to the next January); ETFs join as their history matures.</span>
+                <span class="help-tip-popup">Simulates actually following the optimizer: each January it re-optimizes on the trailing lookback window, holds that allocation out-of-sample for 12 months, and repeats &mdash; chaining the results into one equity curve compared against benchmarks. Fixed universe starts at the first January where every selected ETF has full lookback history. Dynamic universe starts at the first January with at least 2 eligible ETFs whose universe is stable through the hold year (a mid-year joiner rounds the start forward to the next January); ETFs join as their history matures. Switching allocations pays the Trading cost set in Portfolio Inputs. Because one January-anchored path can be lucky or unlucky, the run is repeated with the rebalance month shifted through the other eleven months and the spread is reported in the Rebalance-Month Sensitivity table.</span>
               </span>
             </div>
             <div class="opt-panel compact-panel rolling-controls-grid">
@@ -1700,9 +1712,20 @@
                 <div class="scroll"><table>
                   <thead><tr>
                     <th class="left">Strategy</th><th class="right">CAGR</th><th class="right">Max Drawdown</th>
+                    <th class="right">Volatility</th><th class="right">Sharpe</th>
                     <th class="right">Score</th><th class="right">Final Value</th>
                   </tr></thead>
                   <tbody id="wfSummaryBody"></tbody>
+                </table></div>
+              </div>
+              <div class="table-wrap" style="margin-bottom:0" id="wfSensitivityWrap">
+                <div class="table-title">Rebalance-Month Sensitivity <span class="table-title-note" id="wfSensitivityNote"></span></div>
+                <div class="scroll"><table>
+                  <thead><tr>
+                    <th class="left">Rebalance Month</th><th class="right">CAGR</th><th class="right">Max Drawdown</th>
+                    <th class="right">Score</th><th class="right">Equal Wt Score</th><th class="right">Diff.</th>
+                  </tr></thead>
+                  <tbody id="wfSensitivityBody"></tbody>
                 </table></div>
               </div>
               <div class="table-wrap" style="margin-bottom:0">
@@ -1735,6 +1758,8 @@
             <button class="tab active" id="dataTabBtnSummary" onclick="switchDataTab('summary',this)">Summary</button>
             <button class="tab" id="dataTabBtnYearly" onclick="switchDataTab('yearly',this)">Yearly</button>
             <button class="tab" id="dataTabBtnDrawdown" onclick="switchDataTab('drawdown',this)">Drawdown</button>
+            <button class="tab" id="dataTabBtnRisk" onclick="switchDataTab('risk',this)">Risk</button>
+            <button class="tab" id="dataTabBtnCorrelation" onclick="switchDataTab('correlation',this)">Correlation</button>
             <button class="tab" id="dataTabBtnRolling" onclick="switchDataTab('rolling',this)" style="display:none">Rolling</button>
           </div>
         </div>
@@ -1787,6 +1812,33 @@
             </div>
             <div class="scroll scroll-fill"><table>
               <thead id="ybyDDHead"></thead><tbody id="ybyDDBody"></tbody>
+            </table></div>
+          </div>
+        </div>
+
+        <div class="data-tab" id="dataTabRisk">
+          <div class="table-wrap table-fill">
+            <div class="table-toolbar">
+              <div class="table-title">Risk Metrics<span class="table-title-note">(from monthly returns over the backtest period &middot; ETF rows are each fund on its own &middot; Sharpe and Sortino use a 0% risk-free rate &middot; Ulcer = root-mean-square drawdown &middot; Underwater = longest stretch below a prior peak, in months)</span></div>
+            </div>
+            <div class="scroll scroll-fill"><table>
+              <thead><tr>
+                <th class="left">ETF</th><th class="right">Volatility</th><th class="right">Sharpe</th>
+                <th class="right">Sortino</th><th class="right">Max DD</th><th class="right">Ulcer</th>
+                <th class="right">Underwater</th><th class="right">Worst 12 mo</th><th class="right">Best 12 mo</th>
+              </tr></thead>
+              <tbody id="riskBody"></tbody>
+            </table></div>
+          </div>
+        </div>
+
+        <div class="data-tab" id="dataTabCorrelation">
+          <div class="table-wrap table-fill">
+            <div class="table-toolbar">
+              <div class="table-title">Correlation of Monthly Returns<span class="table-title-note">(selected ETFs over the backtest period &middot; 1.00 = move together, 0 = unrelated &middot; last row/column is the portfolio)</span></div>
+            </div>
+            <div class="scroll scroll-fill"><table>
+              <thead id="corrHead"></thead><tbody id="corrBody"></tbody>
             </table></div>
           </div>
         </div>
@@ -1956,9 +2008,9 @@ let LAST_FULL_YEAR, DISPLAY_END_LABEL;
 
 // ══════════════════════════════════════════════════
 // PRE-COMPUTED CUMULATIVE RETURN ARRAYS
-// CUM[t][0] = 1.0 (baseline before Jan 2012)
+// CUM[t][0] = 1.0 (baseline before the first data month)
 // CUM[t][i] = value after applying returns 0..i-1
-// Populated by initData() after MONTHLY_RETURNS is loaded.
+// Populated by initData() (Engine.buildCum) after MONTHLY_RETURNS is loaded.
 // ══════════════════════════════════════════════════
 const CUM = {};
 
@@ -1991,6 +2043,8 @@ let optimizerCleared = false;
 let rollingCleared   = false;
 let wfCleared        = false;
 let portfolioScoreBasis = null;
+let Engine = null;        // js/engine.js, loaded in the init block below
+let lastBacktest = null;  // latest simulation from update(), reused by the table toggles
 const PANE_STORAGE_KEY = "etf-optimizer-right-rail-width";
 const DESKTOP_PANE_BREAKPOINT = 1400;
 const LEFT_RAIL_WIDTH = 320;
@@ -2084,10 +2138,6 @@ function initPaneResizer(){
   window.addEventListener("resize", syncRightRailWidth);
   syncRightRailWidth();
 }
-function safeReturn(ticker, monthIdx){
-  const r = MONTHLY_RETURNS[ticker][monthIdx];
-  return r === null || r === undefined ? 0 : r;
-}
 /** Returns true if the ticker has real data at or before the given startIdx. */
 function tickerAvailableAt(ticker, startIdx) {
   const inc = ETF_INCEPTION[ticker];
@@ -2146,8 +2196,27 @@ function getSelectedTickers(){
 function getRollingTickers(){
   return getSelectedTickers();
 }
-function getPortfolioAllocations(weightMap = weights){
-  return Object.fromEntries(TICKERS.map(t => [t, (weightMap[t] || 0) * 1000]));
+function unitsOf(weightMap, tickers){
+  return tickers.map(t => weightMap[t] || 0);
+}
+function allocFromUnits(tickers, units){
+  const alloc = Object.fromEntries(TICKERS.map(t => [t, 0]));
+  tickers.forEach((t, i) => { alloc[t] = units[i]; });
+  return alloc;
+}
+function getRebalanceEvery(){
+  return Engine.REBALANCE_EVERY[document.getElementById("rebalanceFreq").value] || 0;
+}
+function getCostRate(){
+  const bps = parseFloat(document.getElementById("tradeCostBps").value);
+  return isFinite(bps) && bps > 0 ? Math.min(bps, 500) / 10000 : 0;
+}
+// Rebalancing and trading-cost settings shared by the backtest and every optimizer.
+function simOpts(){
+  return {every: getRebalanceEvery(), costRate: getCostRate(), dataStartMonth: DATA_START_MONTH};
+}
+function rebalanceLabel(){
+  return {0: "buy & hold", 12: "rebalanced annually", 3: "rebalanced quarterly"}[getRebalanceEvery()];
 }
 function hasFeasibleCap(tickers, maxUnits){
   return tickers.length * maxUnits >= 100;
@@ -2231,19 +2300,30 @@ function buildOptimizerPreviewMarkup(pt){
     <div style="margin-bottom:4px">${buildAllocationRows(pt.alloc, activeTickers)}</div>
     <button class="apply-btn" onclick="applyOptimal()">Apply This Allocation \u2191</button>`;
 }
+// The average of the per-window optima, rounded to whole percents, scored honestly:
+// held as one fixed allocation in every window (not the mean of each window's own optimum).
 function buildRollingAveragePreview(results){
   const tickers = getRollingTickers();
-  const avgAlloc = Object.fromEntries(tickers.map(t => [t, results.reduce((s, r) => s + (r.alloc[t] || 0), 0) / results.length]));
-  const avgCagr = results.reduce((s, r) => s + r.cagr, 0) / results.length;
-  const avgDD = results.reduce((s, r) => s + r.dd, 0) / results.length;
-  const avgScore = results.reduce((s, r) => s + r.score, 0) / results.length;
+  const w = +document.getElementById("rwRiskSlider").value;
+  const raw = tickers.map(t => results.reduce((s, r) => s + (r.alloc[t] || 0), 0) / results.length);
+  const alloc = allocFromUnits(tickers, Engine.roundToUnits(raw));
+  const held = tickers.filter(t => alloc[t] > 0);
+  const usable = results.filter(r => held.every(t => tickerAvailableAt(t, r.startIdx)));
+  const heldStats = usable.map(r => {
+    const e = evalAllocation(alloc, r.startIdx, WINDOW_MONTHS, tickers);
+    return {cagr: e.cagr, dd: e.dd, score: scoreFunc(e.cagr, e.dd, w)};
+  });
+  const mean = (arr, f) => arr.length ? arr.reduce((s, x) => s + f(x), 0) / arr.length : 0;
   return {
     kind: "average",
-    label: `Average allocation across ${results.length} rolling windows`,
-    alloc: avgAlloc,
-    cagr: avgCagr,
-    dd: avgDD,
-    score: avgScore,
+    label: `Average allocation, held unchanged in ${usable.length} rolling window${usable.length === 1 ? "" : "s"}`,
+    alloc,
+    cagr: mean(heldStats, x => x.cagr),
+    dd: mean(heldStats, x => x.dd),
+    score: mean(heldStats, x => x.score),
+    optCagr: mean(results, r => r.cagr),
+    optDD: mean(results, r => r.dd),
+    optScore: mean(results, r => r.score),
     windowCount: results.length,
   };
 }
@@ -2260,16 +2340,21 @@ function buildRollingWindowPreview(result){
 }
 function buildRollingPreviewMarkup(preview){
   const tickers = getRollingTickers();
-  const metaLabel = preview.kind === "average" ? "Average rolling allocation" : "Selected rolling window";
-  const metaValue = preview.kind === "average" ? `${preview.windowCount} windows averaged` : preview.windowLabel;
+  const isAvg = preview.kind === "average";
+  const metaLabel = isAvg ? "Average rolling allocation" : "Selected rolling window";
+  const metaValue = isAvg ? `${preview.windowCount} windows averaged` : preview.windowLabel;
+  const avgNote = isAvg
+    ? `<div style="color:#6b7280;font-size:11px;margin:-6px 0 12px">Mean result of holding this one allocation in each window. Re-optimizing inside every window (hindsight) averaged CAGR ${fmtP(preview.optCagr)}, max drawdown -${fmtP(preview.optDD)}, score ${preview.optScore.toFixed(2)}.</div>`
+    : "";
   return `
     <div style="color:#6b7280;font-size:11px;margin-bottom:12px">${preview.label}</div>
     <div class="opt-metrics">
-      <div class="opt-metric"><div class="opt-metric-label">CAGR</div><div class="opt-metric-val green">${fmtP(preview.cagr)}</div></div>
-      <div class="opt-metric"><div class="opt-metric-label">Max Drawdown</div><div class="opt-metric-val red">-${fmtP(preview.dd)}</div></div>
-      <div class="opt-metric"><div class="opt-metric-label">Score</div><div class="opt-metric-val blue">${preview.score.toFixed(2)}</div></div>
+      <div class="opt-metric"><div class="opt-metric-label">${isAvg ? "Mean CAGR" : "CAGR"}</div><div class="opt-metric-val green">${fmtP(preview.cagr)}</div></div>
+      <div class="opt-metric"><div class="opt-metric-label">${isAvg ? "Mean Max Drawdown" : "Max Drawdown"}</div><div class="opt-metric-val red">-${fmtP(preview.dd)}</div></div>
+      <div class="opt-metric"><div class="opt-metric-label">${isAvg ? "Mean Score" : "Score"}</div><div class="opt-metric-val blue">${preview.score.toFixed(2)}</div></div>
       <div class="opt-metric"><div class="opt-metric-label">${metaLabel}</div><div class="opt-metric-val">${metaValue}</div></div>
     </div>
+    ${avgNote}
     <div style="margin-bottom:4px">${buildAllocationRows(preview.alloc, tickers)}</div>
     <button class="apply-btn" onclick="applyOptimal()">Apply This Allocation \u2191</button>`;
 }
@@ -2447,79 +2532,20 @@ function syncOptimizerDateControls(){
 }
 
 // ══════════════════════════════════════════════════
-// CORE MATH (monthly)
+// CORE MATH (monthly) — thin wrappers over js/engine.js
 // ══════════════════════════════════════════════════
-function calcPortfolio(alloc, startIdx, numMonths, tickers=TICKERS){
+/** {cagr, dd, finalVal} of a weight map over `tickers`, under the active rebalancing and cost settings. */
+function evalAllocation(weightMap, startIdx, numMonths, tickers=TICKERS){
   const n = Math.min(numMonths ?? (NUM_MONTHS - startIdx), NUM_MONTHS - startIdx);
-  const totalStart = tickers.reduce((s,t) => s + (alloc[t]||0), 0);
-  if(totalStart === 0 || n <= 0) return {cagr:0, dd:0, finalVal:0};
-  let peak = totalStart, maxDD = 0, portVal = totalStart;
-  for(let m = 1; m <= n; m++){
-    portVal = 0;
-    for(let ti = 0; ti < tickers.length; ti++){
-      const t = tickers[ti];
-      portVal += (alloc[t]||0) * CUM[t][startIdx + m] / CUM[t][startIdx];
-    }
-    if(portVal > peak) peak = portVal;
-    const dd = (peak - portVal) / peak * 100;
-    if(dd > maxDD) maxDD = dd;
-  }
-  return {cagr: (Math.pow(portVal / totalStart, 12 / n) - 1) * 100, dd: maxDD, finalVal: portVal};
+  const sim = Engine.simulate(CUM, tickers, unitsOf(weightMap, tickers), startIdx, n, simOpts());
+  const st = Engine.pathStats(sim.path);
+  return {cagr: st.cagr, dd: st.dd, finalVal: sim.path[n] * TOTAL_PORTFOLIO};
 }
-
-function calcGrowthRows(alloc, startIdx){
-  const numMonths = NUM_MONTHS - startIdx;
-  const rows = [];
-  // Starting point
-  const r0 = {label:"Start"};
-  TICKERS.forEach(t => r0[t] = alloc[t]||0);
-  r0.Portfolio = TICKERS.reduce((s,t) => s + (alloc[t]||0), 0);
-  rows.push(r0);
-  // Monthly values
-  for(let m = 1; m <= numMonths; m++){
-    const row = {label: monthLabel(startIdx + m - 1)};
-    TICKERS.forEach(t => {
-      row[t] = Math.round((alloc[t]||0) * CUM[t][startIdx + m] / CUM[t][startIdx]);
-    });
-    row.Portfolio = Math.round(TICKERS.reduce((s,t) => s + (alloc[t]||0) * CUM[t][startIdx + m] / CUM[t][startIdx], 0));
-    rows.push(row);
-  }
-  return rows;
+/** An ETF's own performance from startIdx to the end of the data (independent of its weight). */
+function tickerOwnStats(t, startIdx){
+  return Engine.pathStats(CUM[t].subarray(startIdx, NUM_MONTHS + 1));
 }
-
-function calcStats(alloc, startIdx){
-  const numMonths = NUM_MONTHS - startIdx;
-  return TICKERS.map(t => {
-    const start = alloc[t]||0;
-    if(start === 0) return {t, end:0, cagr:0, totalRet:0, maxDD:0, excluded:true};
-    let peak = start, maxDD = 0;
-    for(let m = 1; m <= numMonths; m++){
-      const val = start * CUM[t][startIdx + m] / CUM[t][startIdx];
-      if(val > peak) peak = val;
-      const dd = (peak - val) / peak * 100;
-      if(dd > maxDD) maxDD = dd;
-    }
-    const finalVal = start * CUM[t][NUM_MONTHS] / CUM[t][startIdx];
-    const cagr = (Math.pow(finalVal / start, 12 / numMonths) - 1) * 100;
-    const totalRet = (finalVal - start) / start * 100;
-    return {t, end:finalVal, cagr, totalRet, maxDD, excluded:false};
-  }).sort((a,b) => b.end - a.end);
-}
-
-function scoreFunc(cagr, dd, w){ return cagr / Math.pow(Math.max(dd, 0.01), w); }
-function portfolioFromWeights(weightMap, tickers=TICKERS){
-  const alloc = Object.fromEntries(TICKERS.map(t => [t, 0]));
-  tickers.forEach(t => { alloc[t] = (weightMap[t] || 0) * 1000; });
-  return alloc;
-}
-
-// Compound monthly returns into annual return for a given year
-function annualReturn(ticker, year){
-  const janIdx = yearStartIdx(year);
-  let prod = 1;
-  for(let m = 0; m < 12; m++) prod *= (1 + safeReturn(ticker, janIdx + m) / 100);
-  return (prod - 1) * 100;
-}
+function scoreFunc(cagr, dd, w){ return Engine.scoreFunc(cagr, dd, w); }
 
 function resetAllocations(){
   weights = buildEqualWeights(getSelectedTickers());
@@ -2543,63 +2569,88 @@ function onOptStartDateChange(){
   });
 }
 
-function renderYearByYearTable(startIdx, startYear, investedTickers, alloc){
+// Reads the last backtest computed by update(). ETF columns show position value
+// (cumulative $), the ETF's own return (% modes) or its P&L contribution (yearly $),
+// so the table stays meaningful when the portfolio is rebalanced.
+function renderYearByYearTable(){
+  if(!lastBacktest) return;
+  const {sim, startIdx, startYear, investedTickers, total} = lastBacktest;
   const ybyModeLabel = ybyScopeMode === "cumulative"
-    ? (ybyValueMode === "dollar" ? "Period-end cumulative $" : "Cumulative % gain from selected start date")
-    : (ybyValueMode === "dollar" ? "Calendar-year / partial-year $ change" : "Calendar-year / partial-year % return");
+    ? (ybyValueMode === "dollar" ? "Period-end position value" : "Cumulative % return from selected start date")
+    : (ybyValueMode === "dollar" ? "Calendar-year / partial-year $ gain contributed" : "Calendar-year / partial-year % return");
   document.getElementById("ybyTitle").innerHTML = `Year-by-Year Portfolio Values<span class="table-title-note">(${ybyModeLabel})</span>`;
   document.getElementById("ybyHead").innerHTML = `<tr><th class="left">Year</th>${investedTickers.map(t => tickerHeaderCell(t)).join("")}<th class="right">Total</th></tr>`;
   const yb = document.getElementById("ybyBody"); yb.innerHTML = "";
-  const startVals = {}; investedTickers.forEach(t => { startVals[t] = alloc[t]||0; });
-  const startPortTotal = investedTickers.reduce((s,t) => s + (alloc[t]||0), 0);
+  // Values that round to zero are shown as +0, never "-0.0%".
+  const pctCell = (raw, bold) => { const v = Math.abs(raw) < 0.05 ? 0 : raw; return `<td class="right mono ${v >= 0 ? "green" : "red"}"${bold ? ' style="font-weight:700"' : ""}>${v >= 0 ? "+" : ""}${v.toFixed(1)}%</td>`; };
+  const usdCell = (raw, bold) => { const v = Math.abs(raw) < 0.5 ? 0 : raw; return `<td class="right mono ${v >= 0 ? "green" : "red"}"${bold ? ' style="font-weight:700"' : ""}>${v >= 0 ? "+" : "-"}${fmtK(Math.abs(v))}</td>`; };
   for(let year = startYear; year <= DATA_END_YEAR; year++){
-    const decCumIdx = yearTerminalIdx(year);
-    const prevDecCumIdx = year === startYear ? startIdx : yearEndIdx(year - 1);
-    const vals = {};
-    investedTickers.forEach(t => { vals[t] = Math.round((alloc[t]||0) * CUM[t][decCumIdx] / CUM[t][startIdx]); });
-    const portTotal = investedTickers.reduce((s,t) => s + vals[t], 0);
-    const tr = document.createElement("tr");
-    if(ybyScopeMode === "cumulative" && ybyValueMode === "percent"){
-      const portGain = startPortTotal > 0 ? (portTotal / startPortTotal - 1) * 100 : 0;
-      const portCls = portGain >= 0 ? "green" : "red";
-      tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t => {
-        const gain = startVals[t] > 0 ? (vals[t] / startVals[t] - 1) * 100 : 0;
-        const cls = gain >= 0 ? "green" : "red";
-        return `<td class="right mono ${cls}">${gain >= 0 ? "+" : ""}${gain.toFixed(1)}%</td>`;
-      }).join("")}<td class="right mono ${portCls}" style="font-weight:700">${portGain >= 0 ? "+" : ""}${portGain.toFixed(1)}%</td>`;
-    } else if(ybyScopeMode === "cumulative" && ybyValueMode === "dollar"){
-      tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t => `<td class="right mono">${fmtK(vals[t])}</td>`).join("")}<td class="right mono" style="font-weight:700">${fmtK(portTotal)}</td>`;
-    } else if(ybyScopeMode === "yearly" && ybyValueMode === "percent"){
-      const prevPortTotal = year === startYear
-        ? startPortTotal
-        : investedTickers.reduce((s,t) => s + Math.round((alloc[t]||0) * CUM[t][prevDecCumIdx] / CUM[t][startIdx]), 0);
-      const portGain = prevPortTotal > 0 ? (portTotal / prevPortTotal - 1) * 100 : 0;
-      const portCls = portGain >= 0 ? "green" : "red";
-      tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t => {
-        const prevVal = year === startYear
-          ? (alloc[t]||0)
-          : Math.round((alloc[t]||0) * CUM[t][prevDecCumIdx] / CUM[t][startIdx]);
-        const gain = prevVal > 0 ? (vals[t] / prevVal - 1) * 100 : 0;
-        const cls = gain >= 0 ? "green" : "red";
-        return `<td class="right mono ${cls}">${gain >= 0 ? "+" : ""}${gain.toFixed(1)}%</td>`;
-      }).join("")}<td class="right mono ${portCls}" style="font-weight:700">${portGain >= 0 ? "+" : ""}${portGain.toFixed(1)}%</td>`;
+    const endIdx = yearTerminalIdx(year);
+    const prevIdx = Math.max(yearStartIdx(year), startIdx);
+    const mEnd = endIdx - startIdx, mPrev = prevIdx - startIdx;
+    const cells = investedTickers.map(t => {
+      const i = TICKERS.indexOf(t);
+      if(ybyScopeMode === "cumulative"){
+        return ybyValueMode === "dollar"
+          ? `<td class="right mono">${fmtK(sim.positions[i][mEnd] * total)}</td>`
+          : pctCell((CUM[t][endIdx] / CUM[t][startIdx] - 1) * 100);
+      }
+      return ybyValueMode === "dollar"
+        ? usdCell((sim.contrib[i][mEnd] - sim.contrib[i][mPrev]) * total)
+        : pctCell((CUM[t][endIdx] / CUM[t][prevIdx] - 1) * 100);
+    }).join("");
+    let totalCell;
+    if(ybyScopeMode === "cumulative"){
+      totalCell = ybyValueMode === "dollar"
+        ? `<td class="right mono" style="font-weight:700">${fmtK(sim.path[mEnd] * total)}</td>`
+        : pctCell((sim.path[mEnd] - 1) * 100, true);
     } else {
-      const prevPortTotal = year === startYear
-        ? startPortTotal
-        : investedTickers.reduce((s,t) => s + Math.round((alloc[t]||0) * CUM[t][prevDecCumIdx] / CUM[t][startIdx]), 0);
-      const portDelta = portTotal - prevPortTotal;
-      const portCls = portDelta >= 0 ? "green" : "red";
-      tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t => {
-        const prevVal = year === startYear
-          ? (alloc[t]||0)
-          : Math.round((alloc[t]||0) * CUM[t][prevDecCumIdx] / CUM[t][startIdx]);
-        const delta = vals[t] - prevVal;
-        const cls = delta >= 0 ? "green" : "red";
-        return `<td class="right mono ${cls}">${delta >= 0 ? "+" : "-"}${fmtK(Math.abs(delta))}</td>`;
-      }).join("")}<td class="right mono ${portCls}" style="font-weight:700">${portDelta >= 0 ? "+" : "-"}${fmtK(Math.abs(portDelta))}</td>`;
+      totalCell = ybyValueMode === "dollar"
+        ? usdCell((sim.path[mEnd] - sim.path[mPrev]) * total, true)
+        : pctCell((sim.path[mEnd] / sim.path[mPrev] - 1) * 100, true);
     }
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="left mono muted">${year}</td>${cells}${totalCell}`;
     yb.appendChild(tr);
   }
+}
+
+// Risk metrics for each selected ETF and the portfolio, on monthly data.
+function renderRiskTable(stats, port){
+  const row = (label, s, cls="") => `<tr${cls ? ` class="${cls}"` : ""}>
+      <td class="left">${label}</td>
+      <td class="right mono">${s.vol.toFixed(1)}%</td>
+      <td class="right mono blue">${s.sharpe.toFixed(2)}</td>
+      <td class="right mono blue">${s.sortino.toFixed(2)}</td>
+      <td class="right mono red">-${s.dd.toFixed(1)}%</td>
+      <td class="right mono">${s.ulcer.toFixed(1)}</td>
+      <td class="right mono">${s.underwaterMonths}</td>
+      <td class="right mono ${s.worst12 === null ? "muted" : s.worst12 >= 0 ? "green" : "red"}">${s.worst12 === null ? "\u2014" : fmtP(s.worst12, true)}</td>
+      <td class="right mono ${s.best12 === null ? "muted" : "green"}">${s.best12 === null ? "\u2014" : fmtP(s.best12, true)}</td>
+    </tr>`;
+  document.getElementById("riskBody").innerHTML =
+    stats.slice().sort((a, b) => TICKERS.indexOf(a.t) - TICKERS.indexOf(b.t))
+      .map(s => row(`<span style="color:${COLORS[s.t]};font-weight:700">${s.t}</span>`, s.own)).join("")
+    + row("Portfolio", port, "portfolio-row");
+}
+
+// Correlation of monthly returns over the backtest period; last column is each ETF vs the portfolio.
+function renderCorrelationTable(activeTickers, startIdx, numMonths, path){
+  const portSeries = new Float64Array(NUM_MONTHS + 1).fill(1);
+  for(let m = 0; m <= numMonths; m++) portSeries[startIdx + m] = path[m];
+  const names = [...activeTickers, "Portfolio"];
+  const matrix = Engine.correlationMatrix({...CUM, Portfolio: portSeries}, names, startIdx, numMonths);
+  const head = t => t === "Portfolio" ? `<th class="right">Port.</th>` : `<th class="right" style="color:${COLORS[t]}">${t}</th>`;
+  document.getElementById("corrHead").innerHTML = `<tr><th class="left"></th>${names.map(head).join("")}</tr>`;
+  document.getElementById("corrBody").innerHTML = names.map((a, i) => `<tr${a === "Portfolio" ? ' class="portfolio-row"' : ""}>
+      <td class="left" style="font-weight:700;${a === "Portfolio" ? "" : `color:${COLORS[a]}`}">${a === "Portfolio" ? "Port." : a}</td>
+      ${names.map((b, j) => {
+        const c = matrix[i][j];
+        if(i === j) return `<td class="right mono muted">\u2014</td>`;
+        const tint = c >= 0 ? `rgba(248,113,113,${(Math.min(c, 1) * 0.42).toFixed(3)})` : `rgba(74,222,128,${(Math.min(-c, 1) * 0.42).toFixed(3)})`;
+        return `<td class="right mono" style="background:${tint}">${c.toFixed(2)}</td>`;
+      }).join("")}
+    </tr>`).join("");
 }
 
 // ══════════════════════════════════════════════════
@@ -2612,31 +2663,63 @@ function update(){
   const numMonths = NUM_MONTHS - startIdx;
   const activeTickers = getSelectedTickers();
   const investedTickers = activeTickers.filter(t => (weights[t]||0) > 0);
-  const alloc = getPortfolioAllocations();
-  const total = activeTickers.reduce((s,t) => s + (alloc[t]||0), 0);
   const totalWeight = activeTickers.reduce((s,t) => s + (weights[t]||0), 0);
+  const total = totalWeight * TOTAL_PORTFOLIO / 100;
   const badge = document.getElementById("totalBadge");
   badge.textContent = `${fmtK(total)} \u00b7 ${fmtW(totalWeight)}`;
-  badge.className = "total-badge " + (total === TOTAL_PORTFOLIO && totalWeight === 100 ? "ok" : "bad");
+  badge.className = "total-badge " + (Math.abs(total - TOTAL_PORTFOLIO) < 1e-6 ? "ok" : "bad");
 
-  const growthRows = calcGrowthRows(alloc, startIdx);
-  const stats = calcStats(alloc, startIdx).filter(s => activeTickers.includes(s.t));
-  const finalRow = growthRows[growthRows.length - 1];
-  const portCagr = total > 0 ? (Math.pow(finalRow.Portfolio / total, 12 / numMonths) - 1) * 100 : 0;
-  const portRet  = total > 0 ? (finalRow.Portfolio - total) / total * 100 : 0;
-  let peak = total, portMaxDD = 0;
-  growthRows.slice(1).forEach(r => { if(r.Portfolio > peak) peak = r.Portfolio; const dd = (peak - r.Portfolio) / peak * 100; if(dd > portMaxDD) portMaxDD = dd; });
+  // One simulation drives every view: sim.path is the portfolio (1 = starting value),
+  // sim.positions the per-ETF holdings, sim.contrib each ETF's cumulative P&L.
+  const sim = Engine.simulate(CUM, TICKERS, unitsOf(weights, TICKERS), startIdx, numMonths, {...simOpts(), detail:true});
+  const port = Engine.pathStats(sim.path);
+  const finalVal = total > 0 ? sim.path[numMonths] * total : 0;
+  const portCagr = total > 0 ? port.cagr : 0;
+  const portRet  = total > 0 ? port.totalReturn : 0;
+  const portMaxDD = total > 0 ? port.dd : 0;
 
-  document.getElementById("statValue").textContent = fmtK(finalRow.Portfolio);
+  const growthRows = [];
+  for(let m = 0; m <= numMonths; m++){
+    const row = {label: m === 0 ? "Start" : monthLabel(startIdx + m - 1), gain: {Portfolio: sim.path[m]}};
+    TICKERS.forEach((t, i) => {
+      row[t] = Math.round(sim.positions[i][m] * total);
+      row.gain[t] = CUM[t][startIdx + m] / CUM[t][startIdx];
+    });
+    row.Portfolio = Math.round(sim.path[m] * total);
+    growthRows.push(row);
+  }
+  const stats = activeTickers.map(t => {
+    const i = TICKERS.indexOf(t);
+    const own = tickerOwnStats(t, startIdx);
+    return {t, own, excluded: (weights[t]||0) === 0,
+      end: sim.positions[i][numMonths] * total, gain: sim.contrib[i][numMonths] * total,
+      cagr: own.cagr, totalRet: own.totalReturn, maxDD: own.dd};
+  }).sort((a,b) => b.end - a.end);
+
+  document.getElementById("statValue").textContent = fmtK(finalVal);
   document.getElementById("statCagr").textContent = fmtP(portCagr);
   document.getElementById("statDD").textContent = "-" + portMaxDD.toFixed(1) + "%";
-  const gainVal = finalRow.Portfolio - total;
+  const gainVal = finalVal - total;
   document.getElementById("statGain").textContent = `${gainVal >= 0 ? "+" : "-"}${fmtK(Math.abs(gainVal))}`;
   portfolioScoreBasis = total > 0 ? {cagr: portCagr, dd: portMaxDD} : null;
   refreshPortfolioScore();
   const startMonth = (startIdx % 12) + 1;
   const startYear  = DATA_START_YEAR + Math.floor(startIdx / 12);
-  document.getElementById("tableTitle").textContent = `Performance Summary (${MONTH_NAMES[startMonth - 1]} ${startYear}\u2013${DISPLAY_END_LABEL})`;
+
+  // Say how the weights were held: drift under buy & hold, or the trading a rebalance needed.
+  let holdNote;
+  if(sim.rebalances > 0){
+    const costNote = sim.costPaid > 0 ? ` \u00b7 trading costs ${fmtK(sim.costPaid * total)}` : "";
+    holdNote = `${rebalanceLabel()} to the target weights \u00b7 ${sim.rebalances} rebalances \u00b7 avg one-way turnover ${(sim.turnover / sim.rebalances * 100).toFixed(1)}%${costNote}`;
+  } else if(investedTickers.length){
+    const drifted = investedTickers.map(t => ({t, now: sim.positions[TICKERS.indexOf(t)][numMonths] / sim.path[numMonths] * 100}))
+      .sort((a, b) => b.now - a.now)[0];
+    holdNote = `buy & hold \u2014 weights drift from their starting values: ${drifted.t} is now ${drifted.now.toFixed(0)}% of the portfolio (started at ${fmtW(weights[drifted.t])})`;
+  } else {
+    holdNote = "";
+  }
+  document.getElementById("tableTitle").innerHTML =
+    `Performance Summary (${MONTH_NAMES[startMonth - 1]} ${startYear}\u2013${DISPLAY_END_LABEL})<span class="table-title-note">${holdNote}</span>`;
 
   // Cards
   const cardsEl = document.getElementById("cards"); cardsEl.innerHTML = "";
@@ -2700,7 +2783,7 @@ function update(){
     cardsEl.appendChild(c);
   });
 
-  // Summary table
+  // Summary table — return, CAGR and drawdown are the ETF's own; value and gain are its position's.
   const tb = document.getElementById("summaryBody"); tb.innerHTML = "";
   stats.forEach((s,i) => {
     const tr = document.createElement("tr");
@@ -2710,53 +2793,45 @@ function update(){
       <td class="right ${s.totalRet >= 0 ? "green" : "red"}">${s.excluded ? "\u2014" : fmtP(s.totalRet,true)}</td>
       <td class="right blue">${s.excluded ? "\u2014" : s.cagr.toFixed(1) + "%/yr"}</td>
       <td class="right red">${s.excluded ? "\u2014" : "-" + s.maxDD.toFixed(1) + "%"}</td>
-      <td class="right green">${s.excluded ? "\u2014" : "+" + fmtK(s.end - (alloc[s.t]||0))}</td>`;
+      <td class="right ${s.gain >= 0 ? "green" : "red"}">${s.excluded ? "\u2014" : (s.gain >= 0 ? "+" : "-") + fmtK(Math.abs(s.gain))}</td>`;
     tb.appendChild(tr);
   });
   const ptr = document.createElement("tr"); ptr.className = "portfolio-row";
   ptr.innerHTML = `<td class="left">Portfolio</td><td class="right muted">${fmtW(totalWeight)}</td>
-    <td class="right green" style="font-size:15px">${fmtK(finalRow.Portfolio)}</td>
-    <td class="right green">${fmtP(portRet,true)}</td><td class="right blue">${portCagr.toFixed(1)}%/yr</td>
+    <td class="right green" style="font-size:15px">${fmtK(finalVal)}</td>
+    <td class="right ${portRet >= 0 ? "green" : "red"}">${fmtP(portRet,true)}</td><td class="right blue">${portCagr.toFixed(1)}%/yr</td>
     <td class="right red">-${portMaxDD.toFixed(1)}%</td>
-    <td class="right green">+${fmtK(finalRow.Portfolio - total)}</td>`;
+    <td class="right ${gainVal >= 0 ? "green" : "red"}">${gainVal >= 0 ? "+" : "-"}${fmtK(Math.abs(gainVal))}</td>`;
   tb.appendChild(ptr);
 
-  renderYearByYearTable(startIdx, startYear, investedTickers, alloc);
+  lastBacktest = {sim, startIdx, startYear, investedTickers, total};
+  renderYearByYearTable();
+  renderRiskTable(stats, port);
+  renderCorrelationTable(activeTickers, startIdx, numMonths, sim.path);
 
-  // Year-by-Year Max Drawdown table
+  // Year-by-Year Max Drawdown table. The first row starts at the backtest start
+  // date, not at January, so months before the portfolio existed are not counted.
   document.getElementById("ybyDDHead").innerHTML = `<tr><th class="left">Year</th>${investedTickers.map(t => tickerHeaderCell(t)).join("")}<th class="right">Portfolio</th></tr>`;
   const ddb = document.getElementById("ybyDDBody"); ddb.innerHTML = "";
+  const ddCell = (maxDD, bold) => `<td class="right mono ${maxDD > 20 ? "red" : maxDD > 10 ? "" : "green"}"${bold ? ' style="font-weight:700"' : ""}>-${maxDD.toFixed(1)}%</td>`;
   for(let year = startYear; year <= DATA_END_YEAR; year++){
-    const janIdx = yearStartIdx(year);
+    const fromIdx = Math.max(yearStartIdx(year), startIdx);
     const endIdx = yearTerminalIdx(year);
-    let portPeak = investedTickers.reduce((s,t) => s + (alloc[t]||0) * CUM[t][janIdx] / CUM[t][startIdx], 0), portMaxDD = 0;
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t => {
-      let peak = CUM[t][janIdx], maxDD = 0;
-      for(let idx = janIdx + 1; idx <= endIdx; idx++){
-        if(CUM[t][idx] > peak) peak = CUM[t][idx];
-        const dd = (peak - CUM[t][idx]) / peak * 100;
-        if(dd > maxDD) maxDD = dd;
-      }
-      const cls = maxDD > 20 ? "red" : maxDD > 10 ? "" : "green";
-      return `<td class="right mono ${cls}">-${maxDD.toFixed(1)}%</td>`;
-    }).join("")}`;
-    for(let idx = janIdx + 1; idx <= endIdx; idx++){
-      const portVal = investedTickers.reduce((s,t) => s + (alloc[t]||0) * CUM[t][idx] / CUM[t][startIdx], 0);
-      if(portVal > portPeak) portPeak = portVal;
-      const dd = (portPeak - portVal) / portPeak * 100;
-      if(dd > portMaxDD) portMaxDD = dd;
-    }
-    const portCls = portMaxDD > 20 ? "red" : portMaxDD > 10 ? "" : "green";
-    tr.innerHTML += `<td class="right mono ${portCls}" style="font-weight:700">-${portMaxDD.toFixed(1)}%</td>`;
+    tr.innerHTML = `<td class="left mono muted">${year}</td>${investedTickers.map(t =>
+      ddCell(Engine.pathStats(CUM[t].subarray(fromIdx, endIdx + 1)).dd)).join("")}${
+      ddCell(Engine.pathStats(sim.path.subarray(fromIdx - startIdx, endIdx - startIdx + 1)).dd, true)}`;
     ddb.appendChild(tr);
   }
 
-  // Annual returns for bar chart
+  // Annual returns for bar chart. A start date after January makes the first bar a
+  // partial year, measured from the start date and labelled as such.
   const annualRows = [];
   for(let y = startYear; y <= LAST_FULL_YEAR; y++){
-    const row = {year: y};
-    investedTickers.forEach(t => { row[t] = annualReturn(t, y); });
+    const fromIdx = Math.max(yearStartIdx(y), startIdx), toIdx = yearEndIdx(y);
+    const row = {year: fromIdx > yearStartIdx(y) ? `${y} (from ${MONTH_NAMES[monthYearParts(fromIdx).month - 1]})` : y};
+    investedTickers.forEach(t => { row[t] = (CUM[t][toIdx] / CUM[t][fromIdx] - 1) * 100; });
+    row.Portfolio = (sim.path[toIdx - startIdx] / sim.path[fromIdx - startIdx] - 1) * 100;
     annualRows.push(row);
   }
   updateOptimizerControls(activeTickers);
@@ -2809,10 +2884,10 @@ function renderMainChart(growthRows, annualRows, active){
         }}
     });
   } else if(currentTab === "gains"){
-    const startRow = growthRows[0];
+    // row.gain holds growth ratios: each ETF's own, and the portfolio's.
     // Linear: plot gain % (starts at 0). Log: plot ratio×100 (starts at 100, always > 0).
-    const toGainPct = (row, key) => startRow[key] > 0 ? (row[key] / startRow[key] - 1) * 100 : 0;
-    const toGainIdx = (row, key) => startRow[key] > 0 ? (row[key] / startRow[key]) * 100 : 100;
+    const toGainPct = (row, key) => (row.gain[key] - 1) * 100;
+    const toGainIdx = (row, key) => row.gain[key] * 100;
     const dataFn    = mainLogScale ? toGainIdx : toGainPct;
     // Tick label: log mode shows ratio×100 value, rendered as gain % (subtract 100).
     const gainTickFmt = v => {
@@ -2852,7 +2927,10 @@ function renderMainChart(growthRows, annualRows, active){
     });
   } else {
     mainChart = new Chart(ctx, {type:"bar",
-      data:{labels: annualRows.map(r => r.year), datasets: active.map(t => ({label:t, data:annualRows.map(r => r[t]), backgroundColor:COLORS[t]+"cc", borderColor:COLORS[t], borderWidth:1}))},
+      data:{labels: annualRows.map(r => r.year), datasets: [
+        ...active.map(t => ({label:t, data:annualRows.map(r => r[t]), backgroundColor:COLORS[t]+"cc", borderColor:COLORS[t], borderWidth:1})),
+        {label:"Portfolio", data:annualRows.map(r => r.Portfolio), backgroundColor:"rgba(255,255,255,0.85)", borderColor:"#fff", borderWidth:1}
+      ]},
       options:{responsive:true, maintainAspectRatio:false, interaction:{mode:"index", intersect:false},
         plugins:{legend:{labels:{color:"#9ca3af", boxWidth:12, font:{size:11}}},
           tooltip:{backgroundColor:"#171b21", borderColor:"#2c3441", borderWidth:1, titleColor:"#d1d5db", bodyColor:"#fff",
@@ -2999,74 +3077,38 @@ function switchYbyValueMode(mode, btn){
   ybyValueMode = mode;
   [document.getElementById("ybyValueDollar"), document.getElementById("ybyValuePercent")].forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
-  const startIdx = getStartIdx();
-  const startYear = DATA_START_YEAR + Math.floor(startIdx / 12);
-  const alloc = getPortfolioAllocations();
-  const investedTickers = getSelectedTickers().filter(t => (weights[t]||0) > 0);
-  renderYearByYearTable(startIdx, startYear, investedTickers, alloc);
+  renderYearByYearTable();
 }
 
 function switchYbyScopeMode(mode, btn){
   ybyScopeMode = mode;
   [document.getElementById("ybyScopeCumulative"), document.getElementById("ybyScopeYearly")].forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
-  const startIdx = getStartIdx();
-  const startYear = DATA_START_YEAR + Math.floor(startIdx / 12);
-  const alloc = getPortfolioAllocations();
-  const investedTickers = getSelectedTickers().filter(t => (weights[t]||0) > 0);
-  renderYearByYearTable(startIdx, startYear, investedTickers, alloc);
+  renderYearByYearTable();
+}
+
+// Rebalancing or trading cost changed: every cached optimizer result was scored
+// under the old settings, so clear them and recompute the backtest.
+function onBacktestSettingChange(){
+  const cost = document.getElementById("tradeCostBps");
+  const bps = parseFloat(cost.value);
+  cost.value = isFinite(bps) && bps > 0 ? Math.min(bps, 500) : 0;
+  clearOptimizerPreview("Backtest settings changed. Run the optimizer to see results.");
+  clearRollingResults();
+  clearWalkforwardResults();
+  update();
 }
 
 // ══════════════════════════════════════════════════
-// OPTIMIZER SHARED UTILITIES
+// OPTIMIZER SETTINGS
+// The solver (js/engine.js) is a deterministic multi-start local search, so the
+// same inputs always produce the same allocation. More starts / kicks = more
+// thorough; these budgets land within ~0.2% of the best score known for each case.
 // ══════════════════════════════════════════════════
-function randomPortfolio(tickers=TICKERS, maxUnits=100, minUnits=0){
-  const n = tickers.length;
-  const cap = Math.min(maxUnits, 100);
-  const floor = Math.max(0, minUnits);
-  let alloc = Object.fromEntries(TICKERS.map(t => [t, 0]));
-  let rem = 100 - (n * floor);
-  tickers.forEach(t => { alloc[t] = floor; });
-  if(rem < 0) return alloc;
-  for(let i = 0; i < n - 1 && rem > 0; i++){
-    const maxForThis = Math.min(rem, cap - floor);
-    const add = Math.floor(Math.random() * (maxForThis + 1));
-    alloc[tickers[i]] += add;
-    rem -= add;
-  }
-  const lastAdd = Math.min(rem, cap - floor);
-  alloc[tickers[n-1]] += lastAdd;
-  rem -= lastAdd;
-  if(rem > 0){
-    for(let i = 0; i < n && rem > 0; i++){
-      const space = cap - alloc[tickers[i]];
-      if(space > 0){ const add = Math.min(space, rem); alloc[tickers[i]] += add; rem -= add; }
-    }
-  }
-  const shuffled = [...tickers].sort(() => Math.random() - 0.5);
-  return Object.fromEntries(TICKERS.map(t => [t, shuffled.includes(t) ? alloc[t] : 0]));
-}
-
-function hillClimb(startAlloc, startIdx, w, windowLen, tickers=TICKERS, iterations=3000, maxUnits=100, maxDD=Infinity, minUnits=0){
-  const len = windowLen ?? (NUM_MONTHS - startIdx);
-  const cap = maxUnits;
-  const floor = minUnits;
-  let cur = {...startAlloc};
-  let {cagr, dd} = calcPortfolio(portfolioFromWeights(cur, tickers), startIdx, len, tickers);
-  let best = scoreFunc(cagr, dd, w);
-  for(let i = 0; i < iterations; i++){
-    const a = Math.floor(Math.random() * tickers.length);
-    let b = Math.floor(Math.random() * (tickers.length - 1)); if(b >= a) b++;
-    if((cur[tickers[a]]||0) <= floor) continue;
-    if(((cur[tickers[b]]||0) + 1) > cap) continue;
-    const nxt = {...cur}; nxt[tickers[a]] -= 1; nxt[tickers[b]] = (nxt[tickers[b]]||0) + 1;
-    const {cagr:nc, dd:nd} = calcPortfolio(portfolioFromWeights(nxt, tickers), startIdx, len, tickers);
-    if(nd > maxDD) continue; // enforce max drawdown constraint
-    const ns = scoreFunc(nc, nd, w);
-    if(ns > best){best = ns; cur = nxt; cagr = nc; dd = nd;}
-  }
-  return {alloc:cur, cagr, dd};
-}
+const MAIN_SOLVER     = {randomStarts: 60, kicks: 300};
+const WINDOW_SOLVER   = {randomStarts: 24, kicks: 150};  // rolling windows, walk-forward steps
+const FRONTIER_SOLVER = {points: 12, randomStarts: 6, kicks: 40};
+const FRONTIER_SAMPLES = 800;
 
 // ══════════════════════════════════════════════════
 // MAIN OPTIMIZER
@@ -3137,92 +3179,88 @@ async function runOptimizer(){
   const w = +document.getElementById("riskSlider").value;
   const btn = document.getElementById("runBtn");
   const fill = document.getElementById("progressFill");
+  const status = document.getElementById("optStatus");
+  const finish = (message) => {
+    status.textContent = message;
+    btn.disabled = false;
+    setTimeout(() => {document.getElementById("progressBar").style.display = "none"; fill.style.width = "0%";}, 700);
+  };
   document.getElementById("progressBar").style.display = "block";
   btn.disabled = true; fill.style.width = "0%";
-  document.getElementById("optStatus").textContent = "Sampling 800 portfolios\u2026";
-  await tick();
 
   const maxDDInput = parseFloat(document.getElementById("maxDDFilter").value);
   const maxDDThreshold = isNaN(maxDDInput) ? Infinity : maxDDInput;
   const maxUnits = +document.getElementById("maxTickerSlider").value;
   const minUnits = +document.getElementById("minTickerSlider").value;
   if(!hasFeasibleMinMax(activeTickers, minUnits, maxUnits)){
-    document.getElementById("optStatus").textContent = `Min ${minUnits}% / Max ${maxUnits}% is infeasible for ${activeTickers.length} selected ETFs.`;
-    btn.disabled = false;
-    document.getElementById("progressBar").style.display = "none";
-    return;
-  }
-  if(!hasFeasibleCap(activeTickers, maxUnits)){
-    document.getElementById("optStatus").textContent = `Max ${maxUnits}% / ticker needs at least ${Math.ceil(100 / maxUnits)} selected ETFs.`;
+    status.textContent = `Min ${minUnits}% / Max ${maxUnits}% is infeasible for ${activeTickers.length} selected ETFs.`;
     btn.disabled = false;
     document.getElementById("progressBar").style.display = "none";
     return;
   }
 
-  const SAMPLES = 800, points = [];
-  for(let i = 0; i < SAMPLES; i++){
-    const alloc = randomPortfolio(activeTickers, maxUnits, minUnits);
-    const {cagr, dd} = calcPortfolio(portfolioFromWeights(alloc, activeTickers), startIdx, windowLen, activeTickers);
-    if(dd <= maxDDThreshold) points.push({cagr, dd, alloc});
-    if(i % 160 === 0){fill.style.width = (i / SAMPLES * 55) + "%"; await tick();}
-  }
-
-  document.getElementById("optStatus").textContent = "Hill-climbing from best seed\u2026";
-  fill.style.width = "60%"; await tick();
-
-  if(points.length === 0){
+  status.textContent = "Solving for the optimum\u2026";
+  fill.style.width = "10%"; await tick();
+  const limits = {cap:maxUnits, floor:minUnits, maxDD:maxDDThreshold};
+  const K = Engine.makeKernel(CUM, activeTickers, startIdx, windowLen, simOpts());
+  const opt = Engine.optimizeScore(K, w, {...limits, ...MAIN_SOLVER});
+  if(!opt){
     fill.style.width = "100%";
-    document.getElementById("optStatus").textContent = "No portfolios found within that max drawdown limit.";
-    btn.disabled = false;
-    setTimeout(() => {document.getElementById("progressBar").style.display = "none"; fill.style.width = "0%";}, 700);
+    finish("No portfolio stays within that max drawdown limit.");
     return;
   }
 
-  let seedIdx = 0, bestSeed = -Infinity;
-  points.forEach((p,i) => {const s = scoreFunc(p.cagr, p.dd, w); if(s > bestSeed){bestSeed = s; seedIdx = i;}});
+  status.textContent = "Tracing the efficient frontier\u2026";
+  fill.style.width = "45%"; await tick();
+  const toPoint = r => ({cagr:r.cagr, dd:r.dd, alloc:allocFromUnits(activeTickers, r.w)});
+  const optPoint = toPoint(opt);
+  const solved = Engine.efficientFrontier(K, {...limits, ...FRONTIER_SOLVER}).map(toPoint);
 
-  const {alloc:optAlloc, cagr:optCagr, dd:optDD} = hillClimb(points[seedIdx].alloc, startIdx, w, windowLen, activeTickers, 3000, maxUnits, maxDDThreshold, minUnits);
+  status.textContent = "Sampling the feasible region\u2026";
+  fill.style.width = "85%"; await tick();
+  const points = [];
+  for(const units of Engine.samplePortfolios(activeTickers.length, FRONTIER_SAMPLES, {cap:maxUnits, floor:minUnits})){
+    const r = K.evaluate(units);
+    if(r.dd <= maxDDThreshold) points.push({cagr:r.cagr, dd:r.dd, alloc:allocFromUnits(activeTickers, units)});
+  }
+  // Non-dominated set of everything evaluated: the solved frontier, the optimum and the samples.
+  const frontier = Engine.paretoFront([...solved, optPoint, ...points]);
+
   const filteredNote = maxDDThreshold < Infinity ? ` (DD \u2264 ${maxDDThreshold}%)` : "";
   fill.style.width = "100%";
-  document.getElementById("optStatus").textContent = `Done \u2014 ${points.length} samples + hill-climb complete${filteredNote}.`;
-  btn.disabled = false;
-  setTimeout(() => {document.getElementById("progressBar").style.display = "none"; fill.style.width = "0%";}, 700);
+  finish(`Done \u2014 optimum for w=${w.toFixed(1)}, ${frontier.length}-point efficient frontier, ${points.length} sampled portfolios${filteredNote}. Same inputs always give the same result.`);
 
   frontierData = {
     points,
+    frontier,
     windowLen,
-    windowLabel: getOptimizerWindowLabel(startIdx),
-    optPoint:{cagr:optCagr, dd:optDD, alloc:optAlloc}
+    windowLabel: `${getOptimizerWindowLabel(startIdx)} \u00b7 ${rebalanceLabel()}`,
+    optPoint
   };
   optimizerPreviewPoint = frontierData.optPoint;
-  previewAlloc = optAlloc;
+  previewAlloc = optPoint.alloc;
   if(frontierChart){frontierChart.destroy(); frontierChart = null;}
   renderFrontier(w, frontierData.optPoint);
   renderOptResult(frontierData.optPoint);
 }
 
+// Slider moved after a run: highlight the best known portfolio for the new w
+// (frontier points included) without re-solving.
 function highlightBest(w){
   if(!frontierData) return;
-  let bestIdx = 0, bestS = -Infinity;
-  frontierData.points.forEach((p,i) => {const s = scoreFunc(p.cagr, p.dd, w); if(s > bestS){bestS = s; bestIdx = i;}});
-  const optS = scoreFunc(frontierData.optPoint.cagr, frontierData.optPoint.dd, w);
-  const hl = optS > bestS ? frontierData.optPoint : frontierData.points[bestIdx];
+  let hl = frontierData.optPoint, bestS = scoreFunc(hl.cagr, hl.dd, w);
+  [...frontierData.frontier, ...frontierData.points].forEach(p => {
+    const s = scoreFunc(p.cagr, p.dd, w);
+    if(s > bestS + 1e-12){bestS = s; hl = p;}
+  });
   renderFrontier(w, hl); renderOptResult(hl); previewAlloc = hl.alloc;
-}
-
-function computePareto(points){
-  const sorted = [...points].sort((a,b) => a.cagr - b.cagr);
-  const pareto = []; let minDD = Infinity;
-  sorted.forEach(p => {if(p.dd < minDD){minDD = p.dd; pareto.push(p);}});
-  return pareto;
 }
 
 function renderFrontier(w, highlighted){
   const ctx = document.getElementById("frontierChart").getContext("2d");
   if(!frontierData) return;
-  const {points, optPoint} = frontierData;
+  const {points, frontier, optPoint} = frontierData;
   const hl = highlighted || optPoint;
-  const pareto = computePareto(points);
   const ptAllocs = [...points];
   const selectedPt = {x:+hl.cagr.toFixed(2), y:+hl.dd.toFixed(2)};
 
@@ -3236,11 +3274,11 @@ function renderFrontier(w, highlighted){
   frontierChart = new Chart(ctx, {type:"scatter",
     data:{datasets:[
       {label:"Sampled", data:points.map(p => ({x:+p.cagr.toFixed(2), y:+p.dd.toFixed(2)})), backgroundColor:"rgba(59,130,246,0.2)", borderColor:"rgba(59,130,246,0.5)", pointRadius:3, pointHoverRadius:6},
-      {label:"Pareto edge", data:pareto.map(p => ({x:+p.cagr.toFixed(2), y:+p.dd.toFixed(2)})), backgroundColor:"rgba(251,191,36,0.6)", borderColor:"#fbbf24", pointRadius:4, pointHoverRadius:6},
+      {label:"Efficient frontier", data:frontier.map(p => ({x:+p.cagr.toFixed(2), y:+p.dd.toFixed(2)})), backgroundColor:"rgba(251,191,36,0.6)", borderColor:"#fbbf24", pointRadius:4, pointHoverRadius:6, showLine:true, borderWidth:1.5, tension:0},
       {label:"\u2605 Optimized", data:[{x:+optPoint.cagr.toFixed(2), y:+optPoint.dd.toFixed(2)}], backgroundColor:"#4ade80", borderColor:"#16a34a", pointRadius:10, pointHoverRadius:12, pointStyle:"star"},
       {label:"\u25c9 Selected", data:[selectedPt], backgroundColor:"rgba(255,255,255,0.9)", borderColor:"#fff", pointRadius:7, pointHoverRadius:9}
     ]},
-    options:{responsive:true, maintainAspectRatio:false, animation:false, onClick:(evt) => onFrontierClick(evt, ptAllocs, pareto),
+    options:{responsive:true, maintainAspectRatio:false, animation:false, onClick:(evt) => onFrontierClick(evt, ptAllocs, frontier),
       plugins:{legend:{labels:{color:"#9ca3af", boxWidth:10, font:{size:10}}},
         tooltip:{backgroundColor:"#171b21", borderColor:"#2c3441", borderWidth:1, titleColor:"#d1d5db", bodyColor:"#fff",
           callbacks:{title:()=>"Portfolio", label:c => ` CAGR: ${c.parsed.x.toFixed(1)}%   Max DD: ${c.parsed.y.toFixed(1)}%`}}},
@@ -3319,7 +3357,7 @@ async function runRollingOptimizer(){
     document.getElementById("rwProgressBar").style.display = "none";
     return;
   }
-  const SAMPLES_PER = 800, results = [], skippedLabels = [];
+  const results = [], skippedLabels = [];
   for(let wi = 0; wi < windows.length; wi++){
     const {startIdx, label} = windows[wi];
     document.getElementById("rwStatus").textContent = `Window ${wi+1}/${windows.length}: ${label}\u2026`;
@@ -3335,16 +3373,9 @@ async function runRollingOptimizer(){
       continue;
     }
 
-    let bestSeed = null, bestScore = -Infinity;
-    for(let s = 0; s < SAMPLES_PER; s++){
-      const alloc = randomPortfolio(windowTickers, maxUnits);
-      const {cagr, dd} = calcPortfolio(portfolioFromWeights(alloc, windowTickers), startIdx, WINDOW_MONTHS, windowTickers);
-      const sc = scoreFunc(cagr, dd, w);
-      if(sc > bestScore){bestScore = sc; bestSeed = alloc;}
-    }
-
-    const {alloc:optAlloc, cagr:optCagr, dd:optDD} = hillClimb(bestSeed, startIdx, w, WINDOW_MONTHS, windowTickers, 5000, maxUnits);
-    results.push({label, startIdx, alloc:optAlloc, cagr:optCagr, dd:optDD, score:scoreFunc(optCagr, optDD, w)});
+    const K = Engine.makeKernel(CUM, windowTickers, startIdx, WINDOW_MONTHS, simOpts());
+    const opt = Engine.optimizeScore(K, w, {cap:maxUnits, ...WINDOW_SOLVER});
+    results.push({label, startIdx, alloc:allocFromUnits(windowTickers, opt.w), cagr:opt.cagr, dd:opt.dd, score:opt.score});
   }
 
   fill.style.width = "100%";
@@ -3356,15 +3387,16 @@ async function runRollingOptimizer(){
     return;
   }
   const skippedNote = skippedLabels.length ? ` Skipped ${skippedLabels.join(", ")} (insufficient ETF history).` : "";
-  document.getElementById("rwStatus").textContent = `Done \u2014 ${results.length} windows optimized (60-month each).${skippedNote}`;
+  document.getElementById("rwStatus").textContent = `Done \u2014 ${results.length} windows optimized (60-month each, ${rebalanceLabel()}).${skippedNote}`;
   setTimeout(() => {document.getElementById("rwProgressBar").style.display = "none"; fill.style.width = "0%";}, 700);
 
   setRollingPanelExpanded(true);
   document.getElementById("rwResults").style.display = "flex";
   document.getElementById("rwEmptyState").style.display = "none";
   setRollingDataTabVisible(true);
+  results.average = buildRollingAveragePreview(results);
   rollingResultsData = results;
-  rollingPreviewState = buildRollingAveragePreview(results);
+  rollingPreviewState = results.average;
   renderRwInsights(results);
   renderRwAllocChart(results);
   renderRwPerfChart(results);
@@ -3476,19 +3508,26 @@ function renderRwTable(results){
     tr.onclick = () => selectRollingPreview(buildRollingWindowPreview(r));
     tbody.appendChild(tr);
   });
-  const avgCagr = results.reduce((s,r) => s + r.cagr, 0) / results.length;
-  const avgDD   = results.reduce((s,r) => s + r.dd, 0) / results.length;
-  const avgAlloc = Object.fromEntries(rollingTickers.map(t => [t, Math.round(results.reduce((s,r) => s + (r.alloc[t]||0), 0) / results.length)]));
+  // Two summary rows: what re-optimizing inside every window averaged (hindsight), and
+  // what the single average allocation actually averaged when held in each window.
+  const avg = results.average;
+  const optRow = document.createElement("tr");
+  optRow.innerHTML = `<td class="left muted">Mean of window optima</td>
+    ${rollingTickers.map(() => `<td class="right muted">\u2014</td>`).join("")}
+    <td class="right green">${fmtP(avg.optCagr)}</td>
+    <td class="right red">-${fmtP(avg.optDD)}</td>
+    <td class="right blue">${avg.optScore.toFixed(2)}</td>`;
+  tbody.appendChild(optRow);
   const tr = document.createElement("tr"); tr.className = "portfolio-row selectable-row";
   if(rollingPreviewState && rollingPreviewState.kind === "average"){
     tr.classList.add("is-selected");
   }
-  tr.innerHTML = `<td class="left">Average</td>
-    ${rollingTickers.map(t => `<td class="right mono">${fmtW(avgAlloc[t])}</td>`).join("")}
-    <td class="right green">${fmtP(avgCagr)}</td>
-    <td class="right red">-${fmtP(avgDD)}</td>
-    <td class="right muted">\u2014</td>`;
-  tr.onclick = () => selectRollingPreview(buildRollingAveragePreview(results));
+  tr.innerHTML = `<td class="left">Average allocation, held</td>
+    ${rollingTickers.map(t => `<td class="right mono">${fmtW(avg.alloc[t])}</td>`).join("")}
+    <td class="right green">${fmtP(avg.cagr)}</td>
+    <td class="right red">-${fmtP(avg.dd)}</td>
+    <td class="right blue">${avg.score.toFixed(2)}</td>`;
+  tr.onclick = () => selectRollingPreview(avg);
   tbody.appendChild(tr);
 }
 
@@ -3585,89 +3624,77 @@ function wfComputeEvalStart(selected, lookback, mode, maxUnits){
   return null;
 }
 
-function wfPathStats(path){
-  const n = path.length - 1;
-  let peak = path[0], maxDD = 0;
-  for(let i = 1; i <= n; i++){
-    if(path[i] > peak) peak = path[i];
-    const dd = (peak - path[i]) / peak * 100;
-    if(dd > maxDD) maxDD = dd;
+// Train/hold schedule: re-optimize every WF_HOLD_MONTHS starting at evalStart.
+function wfBuildSteps(evalStart, lookback, mode, selected){
+  const steps = [];
+  for(let h = evalStart; h < NUM_MONTHS; h += WF_HOLD_MONTHS){
+    const trainStart = h - lookback;
+    steps.push({
+      trainStart,
+      holdStart: h,
+      holdMonths: Math.min(WF_HOLD_MONTHS, NUM_MONTHS - h),
+      eligible: mode === "fixed" ? selected : selected.filter(t => tickerAvailableAt(t, trainStart)),
+    });
   }
-  return {cagr: (Math.pow(path[n] / path[0], 12 / n) - 1) * 100, dd: maxDD, finalVal: path[n] * TOTAL_PORTFOLIO};
+  return steps;
 }
 
-// Chain per-step allocations into one monthly equity curve (buy & hold within each step).
-function wfChainedPath(steps, evalStart, allocFor){
-  const n = NUM_MONTHS - evalStart;
-  const path = new Float64Array(n + 1); path[0] = 1;
-  steps.forEach((st, k) => {
-    const alloc = allocFor(st, k);
-    const offset = st.holdStart - evalStart;
-    const base = path[offset];
-    for(let m = 1; m <= st.holdMonths; m++){
-      let v = 0;
-      for(const t of TICKERS){
-        const wgt = alloc[t] || 0;
-        if(wgt) v += wgt / 100 * CUM[t][st.holdStart + m] / CUM[t][st.holdStart];
-      }
-      path[offset + m] = base * v;
-    }
-  });
-  return path;
+function wfSolveStep(st, lookback, w, maxUnits){
+  const K = Engine.makeKernel(CUM, st.eligible, st.trainStart, lookback, simOpts());
+  const opt = Engine.optimizeScore(K, w, {cap:maxUnits, ...WINDOW_SOLVER});
+  st.alloc = allocFromUnits(st.eligible, opt.w);
 }
 
-// Single buy & hold over the whole eval span (weights drift, never rebalanced).
-function wfBuyHoldPath(alloc, evalStart){
-  const n = NUM_MONTHS - evalStart;
-  const path = new Float64Array(n + 1); path[0] = 1;
-  for(let m = 1; m <= n; m++){
-    let v = 0;
-    for(const t of TICKERS){
-      const wgt = alloc[t] || 0;
-      if(wgt) v += wgt / 100 * CUM[t][evalStart + m] / CUM[t][evalStart];
-    }
-    path[m] = v;
+// Inside a 12-month hold only quarterly rebalancing applies — the yearly
+// re-optimization is itself the annual rebalance.
+function wfHoldOpts(){
+  const o = simOpts();
+  return {...o, every: o.every === 3 ? 3 : 0};
+}
+
+// Chain per-step allocations into one equity curve; switching allocations pays trading costs.
+function wfChain(steps, allocFor, opts = wfHoldOpts()){
+  return Engine.chainSteps(CUM, TICKERS, steps, (st, k) => unitsOf(allocFor(st, k), TICKERS), opts);
+}
+
+function wfStats(path, w){
+  const s = Engine.pathStats(path);
+  return {...s, finalVal: path[path.length - 1] / path[0] * TOTAL_PORTFOLIO, score: scoreFunc(s.cagr, s.dd, w)};
+}
+
+function wfMomentumAlloc(st){
+  let winner = null, bestRatio = -Infinity;
+  for(const t of st.eligible){
+    const ratio = CUM[t][st.holdStart] / CUM[t][st.holdStart - 12];
+    if(ratio > bestRatio){ bestRatio = ratio; winner = t; }
   }
-  return path;
+  return {[winner]: 100};
 }
 
 function wfComputeBenchmarks(steps, evalStart, w, maxUnits, selected){
   const n = NUM_MONTHS - evalStart;
-  const finish = (key, label, color, path, dash) => {
-    const stats = wfPathStats(path);
-    return {key, label, color, dash, path, ...stats, score: scoreFunc(stats.cagr, stats.dd, w)};
-  };
+  const whole = [{holdStart: evalStart, holdMonths: n}];
+  const finish = (key, label, color, path, dash) => ({key, label, color, dash, path, ...wfStats(path, w)});
   const benchmarks = [];
 
   benchmarks.push(finish("ewAnnual", "Equal weight, annual rebalance", "#60a5fa",
-    wfChainedPath(steps, evalStart, st => buildEqualWeights(st.eligible))));
+    wfChain(steps, st => buildEqualWeights(st.eligible)).path));
 
   benchmarks.push(finish("ewBh", "Equal weight, buy & hold", "#94a3b8",
-    wfBuyHoldPath(buildEqualWeights(steps[0].eligible), evalStart)));
+    wfChain(whole, () => buildEqualWeights(steps[0].eligible), {...simOpts(), every: 0}).path));
 
   benchmarks.push(finish("momentum", "Momentum (prior-year winner)", "#f59e0b",
-    wfChainedPath(steps, evalStart, st => {
-      let winner = null, bestRatio = -Infinity;
-      for(const t of st.eligible){
-        const ratio = CUM[t][st.holdStart] / CUM[t][st.holdStart - 12];
-        if(ratio > bestRatio){ bestRatio = ratio; winner = t; }
-      }
-      return {[winner]: 100};
-    })));
+    wfChain(steps, wfMomentumAlloc).path));
 
-  // Hindsight optimum: one optimization over the full eval span, held buy & hold.
-  // Universe = tickers with data over the whole span (excludes dynamic-mode late joiners).
+  // Hindsight optimum: one optimization over the full eval span, held under the active
+  // rebalancing setting. Universe = tickers with data over the whole span (excludes
+  // dynamic-mode late joiners).
   const hindUniverse = selected.filter(t => tickerAvailableAt(t, evalStart));
-  let bestSeed = null, bestScore = -Infinity;
-  for(let s = 0; s < 800; s++){
-    const alloc = randomPortfolio(hindUniverse, maxUnits);
-    const {cagr, dd} = calcPortfolio(portfolioFromWeights(alloc, hindUniverse), evalStart, n, hindUniverse);
-    const sc = scoreFunc(cagr, dd, w);
-    if(sc > bestScore){ bestScore = sc; bestSeed = alloc; }
-  }
-  const hindAlloc = hillClimb(bestSeed, evalStart, w, n, hindUniverse, 5000, maxUnits).alloc;
+  const K = Engine.makeKernel(CUM, hindUniverse, evalStart, n, simOpts());
+  const hind = Engine.optimizeScore(K, w, {cap:maxUnits, ...MAIN_SOLVER});
+  const hindAlloc = allocFromUnits(hindUniverse, hind.w);
   benchmarks.push(finish("hindsight", "Static optimum (hindsight — not investable)", "#a855f7",
-    wfBuyHoldPath(hindAlloc, evalStart), [6, 3]));
+    wfChain(whole, () => hindAlloc, simOpts()).path, [6, 3]));
 
   return benchmarks;
 }
@@ -3683,6 +3710,8 @@ function wfUniverseMarkers(steps){
   }
   return markers;
 }
+
+const WF_SENSITIVITY_MIN_MONTHS = 24; // shortest common span worth comparing rebalance months on
 
 async function runWalkForward(){
   wfCleared = false;
@@ -3713,71 +3742,84 @@ async function runWalkForward(){
     return;
   }
 
-  const steps = [];
-  for(let h = evalStart; h < NUM_MONTHS; h += WF_HOLD_MONTHS){
-    const trainStart = h - lookback;
-    steps.push({
-      trainStart,
-      holdStart: h,
-      holdMonths: Math.min(WF_HOLD_MONTHS, NUM_MONTHS - h),
-      eligible: mode === "fixed" ? selected : selected.filter(t => tickerAvailableAt(t, trainStart)),
-    });
+  // The January-anchored run is the headline; the same simulation is then repeated with
+  // the rebalance month shifted Feb…Dec to show how much of the result is timing luck.
+  const commonStart = evalStart + 11;
+  const runSensitivity = NUM_MONTHS - commonStart >= WF_SENSITIVITY_MIN_MONTHS;
+  const variants = [];
+  for(let k = 0; k < (runSensitivity ? 12 : 1); k++){
+    variants.push({offset: k, evalStart: evalStart + k, steps: wfBuildSteps(evalStart + k, lookback, mode, selected)});
+  }
+  const totalSolves = variants.reduce((s, v) => s + v.steps.length, 0);
+  let solved = 0;
+  for(const v of variants){
+    for(let k = 0; k < v.steps.length; k++){
+      const st = v.steps[k];
+      const hold = monthYearParts(st.holdStart);
+      status.textContent = v.offset === 0
+        ? `Step ${k + 1}/${v.steps.length}: optimizing for ${hold.year}…`
+        : `Rebalance-month check ${v.offset}/11 (${MONTH_NAMES[hold.month - 1]} rebalance)…`;
+      fill.style.width = ((solved / totalSolves) * 90) + "%";
+      if(v.offset === 0 || k === 0) await tick();
+      wfSolveStep(st, lookback, w, maxUnits);
+      solved++;
+    }
+    v.chain = wfChain(v.steps, st => st.alloc);
   }
 
-  const totalMonths = NUM_MONTHS - evalStart;
-  const path = new Float64Array(totalMonths + 1); path[0] = 1;
-  const SAMPLES_PER = 800;
-  let turnoverSum = 0, turnoverCount = 0, prevAlloc = null;
-  for(let k = 0; k < steps.length; k++){
-    const st = steps[k];
-    const holdYear = monthYearParts(st.holdStart).year;
-    status.textContent = `Step ${k + 1}/${steps.length}: optimizing for ${holdYear}…`;
-    fill.style.width = ((k / (steps.length + 1)) * 90) + "%";
-    await tick();
-
-    let bestSeed = null, bestScore = -Infinity;
-    for(let s = 0; s < SAMPLES_PER; s++){
-      const alloc = randomPortfolio(st.eligible, maxUnits);
-      const {cagr, dd} = calcPortfolio(portfolioFromWeights(alloc, st.eligible), st.trainStart, lookback, st.eligible);
-      const sc = scoreFunc(cagr, dd, w);
-      if(sc > bestScore){ bestScore = sc; bestSeed = alloc; }
-    }
-    st.alloc = hillClimb(bestSeed, st.trainStart, w, lookback, st.eligible, 5000, maxUnits).alloc;
-
-    if(prevAlloc){
-      turnoverSum += TICKERS.reduce((s, t) => s + Math.abs((st.alloc[t] || 0) - (prevAlloc[t] || 0)), 0) / 2;
-      turnoverCount++;
-    }
-    prevAlloc = st.alloc;
-
-    const offset = st.holdStart - evalStart;
-    const base = path[offset];
-    for(let m = 1; m <= st.holdMonths; m++){
-      let v = 0;
-      for(const t of st.eligible) v += (st.alloc[t] || 0) / 100 * CUM[t][st.holdStart + m] / CUM[t][st.holdStart];
-      path[offset + m] = base * v;
-    }
-    st.holdReturn = (path[offset + st.holdMonths] / base - 1) * 100;
-    st.runningVal = path[offset + st.holdMonths];
-  }
+  const steps = variants[0].steps, chain = variants[0].chain;
+  steps.forEach((st, k) => {
+    st.holdReturn = chain.stepStats[k].holdReturn;
+    st.runningVal = chain.stepStats[k].endValue;
+    st.turnover = chain.stepStats[k].turnover;
+  });
 
   status.textContent = "Computing benchmarks…";
   fill.style.width = "92%";
   await tick();
   const benchmarks = wfComputeBenchmarks(steps, evalStart, w, maxUnits, selected);
 
+  // Compare every rebalance month on the span they all cover (from the December variant's start).
+  let sensitivity = null;
+  if(runSensitivity){
+    const rows = variants.map(v => {
+      const from = commonStart - v.evalStart;
+      const ew = wfChain(v.steps, st => buildEqualWeights(st.eligible));
+      return {
+        offset: v.offset,
+        month: monthYearParts(v.evalStart).month,
+        strat: wfStats(v.chain.path.subarray(from), w),
+        ew: wfStats(ew.path.subarray(from), w),
+        turnover: v.chain.turnover,
+      };
+    });
+    const sorted = key => rows.map(r => r.strat[key]).sort((a, b) => a - b);
+    const med = a => (a[5] + a[6]) / 2;
+    const scores = sorted("score"), cagrs = sorted("cagr"), dds = sorted("dd");
+    sensitivity = {
+      commonStart, rows,
+      score: {min: scores[0], median: med(scores), max: scores[11]},
+      cagr: {min: cagrs[0], median: med(cagrs), max: cagrs[11]},
+      dd: {min: dds[0], median: med(dds), max: dds[11]},
+      ewScoreMedian: med(rows.map(r => r.ew.score).sort((a, b) => a - b)),
+      beatsEw: rows.filter(r => r.strat.score > r.ew.score).length,
+    };
+  }
+
   wfResultsData = {
-    evalStart, mode, lookback, w, maxUnits, steps, path,
-    stats: wfPathStats(path),
-    turnover: turnoverCount ? turnoverSum / turnoverCount : 0,
+    evalStart, mode, lookback, w, maxUnits, steps, path: chain.path,
+    stats: wfStats(chain.path, w),
+    turnover: chain.turnover,
+    costPaid: chain.costPaid,
     benchmarks,
+    sensitivity,
     markers: wfUniverseMarkers(steps),
   };
 
   fill.style.width = "100%";
   btn.disabled = false;
   const startParts = monthYearParts(evalStart);
-  status.textContent = `Done — ${steps.length} annual steps from ${formatMonthYear(startParts.year, startParts.month)}. Optimizer is stochastic — results vary slightly per run.`;
+  status.textContent = `Done — ${steps.length} annual steps from ${formatMonthYear(startParts.year, startParts.month)}${runSensitivity ? ", plus 11 shifted rebalance months" : ""}. Same inputs always give the same result.`;
   setTimeout(() => {document.getElementById("wfProgressBar").style.display = "none"; fill.style.width = "0%";}, 700);
 
   renderWFResults(wfResultsData);
@@ -3854,13 +3896,11 @@ function renderWfEquityChart(data){
 
 function renderWfSummary(data){
   const rows = [{
-    label: "Walk-forward strategy", color: "#fff", isStrategy: true,
-    cagr: data.stats.cagr, dd: data.stats.dd,
-    score: scoreFunc(data.stats.cagr, data.stats.dd, data.w), finalVal: data.stats.finalVal,
+    label: "Walk-forward strategy", color: "#fff", isStrategy: true, ...data.stats,
   }];
   data.benchmarks.forEach(b => {
     if(!wfBenchEnabled(b.key)) return;
-    rows.push({label: b.label, color: b.color, cagr: b.cagr, dd: b.dd, score: b.score, finalVal: b.finalVal});
+    rows.push(b);
   });
   rows.sort((a, b) => b.score - a.score);
   document.getElementById("wfSummaryBody").innerHTML = rows.map(r => `
@@ -3868,11 +3908,54 @@ function renderWfSummary(data){
       <td class="left" style="color:${r.color};font-weight:${r.isStrategy ? 700 : 600}">${r.label}</td>
       <td class="right green">${fmtP(r.cagr)}</td>
       <td class="right red">-${fmtP(r.dd)}</td>
+      <td class="right mono">${fmtP(r.vol)}</td>
+      <td class="right mono">${r.sharpe.toFixed(2)}</td>
       <td class="right blue">${r.score.toFixed(2)}</td>
       <td class="right mono">${fmtK(r.finalVal)}</td>
     </tr>`).join("");
+  const costNote = data.costPaid > 0 ? ` · strategy trading costs ${fmtK(data.costPaid * TOTAL_PORTFOLIO)}` : "";
   document.getElementById("wfTurnoverNote").textContent =
-    `(sorted by score · avg one-way turnover per rebalance: ${data.turnover.toFixed(0)}%)`;
+    `(sorted by score · strategy avg one-way turnover per rebalance: ${data.turnover.toFixed(0)}%${costNote})`;
+}
+
+// One row per rebalance month, all measured over the same span, against equal weight
+// rebalanced in that same month.
+function renderWfSensitivity(data){
+  const wrap = document.getElementById("wfSensitivityWrap");
+  const s = data.sensitivity;
+  if(!s){ wrap.style.display = "none"; return; }
+  wrap.style.display = "";
+  const from = monthYearParts(s.commonStart);
+  document.getElementById("wfSensitivityNote").textContent =
+    `(same strategy, rebalance month shifted · all measured over ${formatMonthYear(from.year, from.month)}–${DISPLAY_END_LABEL})`;
+  const body = s.rows.map(r => {
+    const diff = r.strat.score - r.ew.score;
+    return `<tr>
+      <td class="left mono" style="font-weight:600">${MONTH_NAMES[r.month - 1]}${r.offset === 0 ? ' <span class="muted" style="font-weight:400">(run above)</span>' : ""}</td>
+      <td class="right green">${fmtP(r.strat.cagr)}</td>
+      <td class="right red">-${fmtP(r.strat.dd)}</td>
+      <td class="right blue">${r.strat.score.toFixed(2)}</td>
+      <td class="right mono muted">${r.ew.score.toFixed(2)}</td>
+      <td class="right mono ${diff >= 0 ? "green" : "red"}">${diff >= 0 ? "+" : ""}${diff.toFixed(2)}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("wfSensitivityBody").innerHTML = body + `
+    <tr>
+      <td class="left muted">Lowest – highest</td>
+      <td class="right green">${fmtP(s.cagr.min)} – ${fmtP(s.cagr.max)}</td>
+      <td class="right red">-${fmtP(s.dd.min)} – -${fmtP(s.dd.max)}</td>
+      <td class="right blue">${s.score.min.toFixed(2)} – ${s.score.max.toFixed(2)}</td>
+      <td class="right muted">\u2014</td>
+      <td class="right muted">\u2014</td>
+    </tr>
+    <tr class="portfolio-row">
+      <td class="left">Median</td>
+      <td class="right green">${fmtP(s.cagr.median)}</td>
+      <td class="right red">-${fmtP(s.dd.median)}</td>
+      <td class="right blue">${s.score.median.toFixed(2)}</td>
+      <td class="right mono muted">${s.ewScoreMedian.toFixed(2)}</td>
+      <td class="right mono">beats ${s.beatsEw}/12</td>
+    </tr>`;
 }
 
 function wfAllocCompact(alloc){
@@ -3907,6 +3990,7 @@ function renderWFResults(data){
   document.getElementById("wfEvalStartLabel").textContent = formatMonthYear(startParts.year, startParts.month);
   renderWfEquityChart(data);
   renderWfSummary(data);
+  renderWfSensitivity(data);
   renderWfSteps(data);
 }
 
@@ -3939,6 +4023,7 @@ function clearWalkforwardResults(){
   document.getElementById("wfSummaryBody").innerHTML = "";
   document.getElementById("wfStepsBody").innerHTML = "";
   document.getElementById("wfTurnoverNote").textContent = "";
+  document.getElementById("wfSensitivityBody").innerHTML = "";
   document.getElementById("wfResults").style.display = "none";
   document.getElementById("wfEmptyState").style.display = "block";
   setWfPanelExpanded(false);
@@ -3979,14 +4064,7 @@ async function initData() {
   DISPLAY_END_LABEL = `${MONTH_NAMES[DATA_END_MONTH - 1]} ${DATA_END_YEAR}`;
   document.getElementById('footnoteRange').textContent =
     `${MONTH_NAMES[DATA_START_MONTH - 1]} ${DATA_START_YEAR}\u2013${DISPLAY_END_LABEL}`;
-  TICKERS.forEach(t => {
-    CUM[t] = new Float64Array(NUM_MONTHS + 1);
-    CUM[t][0] = 1.0;
-    for (let i = 0; i < NUM_MONTHS; i++) {
-      const r = MONTHLY_RETURNS[t]?.[i];
-      CUM[t][i + 1] = CUM[t][i] * (1 + (r == null ? 0 : r) / 100);
-    }
-  });
+  Object.assign(CUM, Engine.buildCum(MONTHLY_RETURNS, TICKERS, NUM_MONTHS));
   const label = document.getElementById('dataStatusLabel');
   if (label) {
     // Show the last month covered, not the fetch date — a September fetch only contains data through August
@@ -3999,6 +4077,7 @@ async function initData() {
 // INIT
 // ══════════════════════════════════════════════════
 (async () => {
+  Engine = await import("./js/engine.js");
   await initData();
   onSliderChange();
   onMaxTickerChange();
