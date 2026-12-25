@@ -25,72 +25,88 @@ A self-contained browser tool for backtesting ETF portfolios, selecting an ETF u
 
 The app's monthly total return data (`data/monthly_returns.json`) covers **Jan 2004-Nov 2026** (275 months per ETF) as of the latest refresh.
 
-**Not every ETF has data for the full range.** Most of the universe has complete Yahoo Finance history from Jan 2004, but several ETFs start later: BND's first monthly return is **May 2007**, VTWO's is **Oct 2010**, SCHD's is **Nov 2011**, and VPU, VGT and IYT's is **Feb 2004** — earlier months are stored as null and treated as unavailable. When the selected backtest start date predates an ETF's first data month, the app automatically deselects that ETF (its card turns amber); it becomes selectable again once the start date moves past its inception. The default backtest start is **Jan 2012**, at which point all 14 ETFs are available.
+**Not every ETF has data for the full range.** Most of the universe has complete Yahoo Finance history from Jan 2004, but several ETFs start later: BND's first monthly return is **May 2007**, VTWO's is **Oct 2010**, SCHD's is **Nov 2011**, and VPU, VGT and IYT's is **Feb 2004** — earlier months are stored as null and treated as unavailable. When the selected backtest start date predates an ETF's first data month, the app automatically deselects that ETF (its row in the Universe table turns amber); it becomes selectable again once the start date moves past its inception. The default backtest start is **Jan 2012**, at which point all 14 ETFs are available.
 
 ---
 
 ## How to Use
 
+### The Workbench at a Glance
+
+The page is one screen with three columns under a top bar:
+
+- **Top bar** — the scenario chips (**A**, the active portfolio, and **B**, the allocation being previewed), then **Start**, **Rebalance**, **Cost** and the date the data runs through.
+- **Left — Universe** — one row per ETF: a checkbox to include it, its weight in **A** (editable), its weight in **B**, and the fund's own CAGR and max drawdown. Below it, the **Out-of-sample check** summarises the latest walk-forward run.
+- **Centre** — the headline figures for A and B, the chart with its drawdown pane, the output of the rolling and walk-forward modes, and the detail tables.
+- **Right — Optimizer** — three modes (**Single**, **Rolling**, **Walk-forward**), each with its controls, and the result block where a previewed allocation becomes scenario **B**.
+
+On wide screens, drag the divider between the centre and the Optimizer panel to resize them; the width is remembered. On narrower screens the columns stack. Every **?** opens a short explanation of the panel it sits in.
+
 ### 1. Build the ETF Universe
 
-1. Set the **Start Month/Year** for the backtest period (selectable back to Jan 2004; defaults to Jan 2012). Starting before Nov 2011 auto-deselects SCHD, before Oct 2010 also VTWO, and before May 2007 also BND, since none has earlier data; starting at Jan 2004 also auto-deselects VPU, VGT and IYT, whose first monthly return is Feb 2004.
-2. Click ETF cards to **select or deselect** the universe you want the backtest and optimizer to use.
-3. At least **2 ETFs must remain selected**. Deselecting below that is blocked.
+1. Set **Start** (month and year) for the backtest period (selectable back to Jan 2004; defaults to Jan 2012). Starting before Nov 2011 auto-deselects SCHD, before Oct 2010 also VTWO, and before May 2007 also BND, since none has earlier data; starting at Jan 2004 also auto-deselects VPU, VGT and IYT, whose first monthly return is Feb 2004. Those rows turn amber and read `No data before <month>`. If you later move the start date forward again, tick the ETF to add it back.
+2. Tick or untick the checkboxes in the **Universe** table to **select or deselect** the ETFs the backtest and optimizer use.
+3. At least **2 ETFs must remain selected**. The last two checkboxes are locked.
 4. Any selection change resets the portfolio to **equal weights** across the selected ETFs.
 5. Equal weights are stored as integer percentages summing to 100. When 100 does not divide evenly, the remainder is distributed deterministically. For example, 3 ETFs reset to `34/33/33`.
 
+Hover a ticker to see the fund's full name and descriptor, and the value, total return and CAGR of your position in it.
+
 ### 1b. Choose Rebalancing and Trading Cost
 
-Two settings in **Portfolio Inputs** decide how weights are held. They apply to the main backtest **and** to all three optimizer tabs, and changing either clears stale optimizer results.
+Two settings in the **top bar** decide how weights are held. They apply to the main backtest **and** to all three optimizer modes, and changing either clears stale optimizer results.
 
-- **Rebalancing**
-  - **None (buy & hold)** — the default. Weights are *starting* weights and drift with performance. Equal weight across all 14 ETFs from Jan 2012 is about 28% SMH today; the Summary tab says so under the table title.
+- **Rebalance**
+  - **None (buy & hold)** — the default. Weights are *starting* weights and drift with performance. Equal weight across all 14 ETFs from Jan 2012 is about 28% SMH today; the note under the Universe table and the Summary tab both say so.
   - **Annual** — reset to the target weights at each December close.
   - **Quarterly** — reset at each March/June/September/December close.
-- **Trading cost (bps of amount traded)** — charged on every dollar bought or sold when rebalancing (and, in the walk-forward tab, when switching allocations). `10` means 0.10%. Default `0`. Buy & hold never trades, so it never pays.
+- **Cost (bps of amount traded)** — charged on every dollar bought or sold when rebalancing (and, in walk-forward mode, when switching allocations). `10` means 0.10%. Default `0`, capped at `500`. Buy & hold never trades, so it never pays.
 
 The choice matters a great deal: 20% SMH / 80% BND from Jan 2012 returns about 15% a year held without rebalancing (it ends up 87% SMH) and about 7% a year rebalanced annually.
 
-### 2. Review the Active Portfolio
+### 2. Review the Active Portfolio (A) and the Candidate (B)
 
-The active portfolio always starts from a **$100K notional value** for calculation purposes, but allocations are represented as **percentage weights**, not manually entered dollar amounts.
+The active portfolio always starts from a **$100K notional value** for calculation purposes, and allocations are **percentage weights**.
 
-The control box shows:
+- **Set weights** by typing a whole percent in the **A %** column, by clicking **Equal weights**, or by making an optimizer result active. Each 1% is $1,000 of the notional portfolio. The line under the table shows **Allocated** (`$100K · 100%` when the weights total 100) and warns when they total more or less, in which case A invests exactly what is allocated.
+- **A** is named on its chip: *Equal weight*, *Custom weights*, or the optimizer result you made active.
+- **B** is whatever the Optimizer panel is currently previewing: the single-period optimum, a point you clicked on the frontier, a rolling window or the rolling average, or the latest walk-forward allocation. B is always evaluated over the **same backtest period and settings as A**, so the two are directly comparable. It appears in the **B %** column, as an amber chip in the top bar, as an amber line on the chart and drawdown pane, and on the second line of each headline figure.
 
-- **Total Allocated** — should remain `$100K · 100%`
-- **Final Value**
-- **Portfolio CAGR**
-- **Max Drawdown**
-- **Total Portfolio Gain**
+The headline figures show A, B and the difference for:
 
-Use **↺ Reset to Equal Weights** at any time to restore equal weighting across the selected ETFs.
+- **Final value**
+- **Total gain** (with total return)
+- **CAGR**
+- **Max drawdown**
+- **Score** — `CAGR / MaxDrawdown^w`, using the Single mode's risk preference `w`
 
 ### 3. Read the Backtest Views
 
 Use the chart tabs:
 
-- **Growth Chart** — cumulative dollar value over time, with a **Linear / Log** y-axis toggle (log spreads out the slower ETFs that a linear axis crushes against the bottom, and turns equal percentage moves into equal vertical distances)
-- **Annual Returns** — calendar-year return bars for invested ETFs and the portfolio. If the start date is not January, the first bar covers only the months from the start date and is labelled, e.g. `2015 (from Jun)`
-- **% Gains** — all invested ETFs and the portfolio normalized to 0% at the selected start date
+- **Growth** — cumulative dollar value over time
+- **Annual** — calendar-year return bars. If the start date is not January, the first bar covers only the months from the start date and is labelled, e.g. `2015 (from Jun)`
+- **% Gains** — normalized to 0% at the selected start date
 
-The Linear/Log toggle appears on the Growth tab only — the other two views carry negative values, which a log axis can't plot. Your choice is remembered when you switch away and back.
+The chart shows **A** (white) and, when there is one, **B** (amber). Tick **Individual ETF lines** to add every invested ETF. The **Linear / Log** toggle applies to Growth and % Gains (log spreads out slower lines that a linear axis crushes against the bottom, and turns equal percentage moves into equal vertical distances); it is hidden on Annual, whose negative values a log axis cannot plot. Under Growth and % Gains, the **drawdown pane** shows how far A and B sat below their previous peak, and names the worst point of each.
 
-Use the tables:
+Use the detail tables (they describe A):
 
-- **Performance Summary** — per-ETF and portfolio metrics for the active portfolio. An ETF's *Total Return*, *CAGR* and *Max Drawdown* are the fund's own; its *Final Value* and *Gain* are those of your position in it (with rebalancing, *Gain* is the profit that position contributed)
-- **Year-by-Year Portfolio Values** — two grouped toggles:
+- **Summary** — per-ETF and portfolio metrics, ranked by position value. An ETF's *Total Return*, *CAGR* and *Max Drawdown* are the fund's own; its *Final Value* and *Gain* are those of your position in it (with rebalancing, *Gain* is the profit that position contributed)
+- **Yearly** — two grouped toggles:
   - **Display**: `$` or `%`
   - **Measure**: `Cumulative` or `Yearly`
   - Full years use year-end values; the current partial year uses the **latest closed month**
-- **Year-by-Year Max Drawdown** — yearly intra-year peak-to-trough drawdown (the first row starts at the backtest start date)
+- **Drawdown** — yearly intra-year peak-to-trough drawdown (the first row starts at the backtest start date)
 - **Risk** — annualized volatility, Sharpe and Sortino ratios (0% risk-free rate), max drawdown, Ulcer index (root-mean-square drawdown), longest stretch underwater in months, and worst/best rolling 12 months, for each selected ETF and the portfolio
 - **Correlation** — correlation of monthly returns between the selected ETFs, and of each with the portfolio
+- **Rolling** — appears after a rolling run (see 5)
 
-Hover any ETF card to see the full ETF name and descriptor.
+Hover a ticker in a table header to see the fund's full name.
 
 ### 4. Run the Portfolio Optimizer
 
-The optimizer works only on the **currently selected ETF cards** and solves for percentage weights in **1% steps**.
+Use the **Single** mode of the Optimizer panel. The optimizer works only on the **currently selected ETFs** and solves for percentage weights in **1% steps**.
 
 The optimizer now has its own in-sample training controls:
 
@@ -130,31 +146,31 @@ There is no randomness between runs: **the same inputs always give the same allo
 
 To use it:
 
-1. Select the ETF cards you want included.
+1. Tick the ETFs you want included.
 2. Set the **Optimizer Start** date if you want the training period to begin later than the main backtest start.
 3. Choose an **Optimization Window** (`Full Period`, `12`, `24`, `36`, `60`, `84`, or `120` months).
 4. Set the risk slider.
-5. Use **Max Allocation / Ticker** to cap concentration (10%-100%).
-6. Use **Min Allocation / Selected Ticker** (`0%`-`20%` in `5%` steps) if you want every selected ETF to keep at least a minimum weight.
+5. Use **Max allocation / ETF** to cap concentration (10%-100%).
+6. Use **Min allocation / selected ETF** (`0%`-`20%` in `5%` steps) if you want every selected ETF to keep at least a minimum weight.
 7. Optionally set a **Max DD filter** as a hard ceiling: the optimizer only returns portfolios whose drawdown stays under it, and reports when none can.
 8. Click **Run Optimizer**.
-9. Click any point to preview it. Moving the risk slider after a run highlights the best already-computed portfolio for the new `w`; click **Run Optimizer** again for an exact answer.
-10. Click **Apply This Allocation ↑** to make that previewed optimized allocation the active backtest portfolio.
+9. The optimum becomes scenario **B**. The **efficient frontier** chart plots max drawdown across and CAGR up, so up and to the left is better; it marks the optimum (★), B, and where **A** sits over the same window. Click any point to preview it as B instead. Moving the risk slider after a run highlights the best already-computed portfolio for the new `w`; click **Run Optimizer** again for an exact answer.
+10. Click **Make B active** to make the previewed allocation the active backtest portfolio, or **Discard B** to drop the preview and keep the run. **Clear** removes the run and resets the controls.
 
 Important behavior:
 
-- With **Min Allocation / Selected Ticker = 0%**, selected ETFs are eligible for the run and may still be assigned `0%`.
-- With **Min Allocation / Selected Ticker > 0%**, every selected ETF becomes a required holding for that run and must receive at least that minimum weight.
+- With **Min allocation / selected ETF = 0%**, selected ETFs are eligible for the run and may still be assigned `0%`.
+- With **Min allocation / selected ETF > 0%**, every selected ETF becomes a required holding for that run and must receive at least that minimum weight.
 - Deselected ETFs are treated as if they do not exist; the optimizer does not see them.
-- The optimizer trains on its own resolved range, not necessarily the full backtest period, and scores portfolios under the active **Rebalancing** and **Trading cost** settings.
-- The **applied allocation is still evaluated over the full backtest period** from the main `Start Month/Year`.
+- The optimizer trains on its own resolved range, not necessarily the full backtest period, and scores portfolios under the active **Rebalance** and **Cost** settings.
+- The result block shows the allocation's figures over the **optimizer's own window**; the B chip, chart line and headline figures show it over the **full backtest period** from the main `Start`, which is also how it is evaluated once made active.
 - Changing the main start date, optimizer start date, optimization window, max-allocation cap, or min-allocation floor clears stale optimizer results and requires a rerun.
 - If the requested optimization window is longer than the available history from the optimizer start date, it is automatically clamped to the available period.
 - The optimizer enforces feasibility for the selected universe. For example, if the chosen minimum and maximum cannot sum to `100%` across the selected ETFs, the run is disabled until the settings are feasible.
 
 ### 5. Run the Rolling Window Optimizer
 
-The rolling optimizer runs the same optimization logic across **rolling 5-year windows**, starting at 2012-16 and stepping annually through the latest complete 5-year span in the data (currently 2021-25).
+The **Rolling** mode runs the same optimization logic across **rolling 5-year windows**, starting at 2012-16 and stepping annually through the latest complete 5-year span in the data (currently 2021-25).
 
 It uses the **currently selected ETF universe**. Within each window, ETFs whose inception postdates the window start are excluded from that window's optimization; a window is skipped (and flagged in the status line) if fewer than 2 ETFs remain or the max-allocation cap becomes infeasible.
 
@@ -165,18 +181,20 @@ Outputs:
 - **Consistency** — count of windows where an ETF appears with allocation > 0%
 - **Stacked allocation chart** — per-window weights
 - **CAGR vs Max Drawdown chart**
-- **Full rolling table** — window allocations, CAGR, max drawdown, score, and averages
+- **Full rolling table** — window allocations, CAGR, max drawdown, score, and averages, in the **Rolling** tab of the detail tables
+
+The average allocation is previewed as scenario **B**. Click a bar, a point or a table row to preview that window's allocation instead, then **Make B active** to adopt it.
 
 Consecutive windows share four of their five years, so the stability and consistency figures are smoother than ten independent samples would be.
 
 ### 6. Run the Walk-Forward Simulation
 
-The rolling tab describes per-window optima after the fact; the **Walk-Forward** tab answers the question it cannot: *if you had actually rebalanced into the optimizer's output each year, what would have happened?* Each January it optimizes on the trailing **lookback window** (36/48/60 months, default 60), holds that allocation out-of-sample for the next 12 months, then re-optimizes — chaining the hold periods into one live equity curve.
+The rolling mode describes per-window optima after the fact; the **Walk-forward** mode answers the question it cannot: *if you had actually rebalanced into the optimizer's output each year, what would have happened?* Each January it optimizes on the trailing **lookback window** (36/48/60 months, default 60), holds that allocation out-of-sample for the next 12 months, then re-optimizes — chaining the hold periods into one live equity curve.
 
 Controls:
 
-- **Risk slider `w`** and **Max Allocation / Ticker** — same semantics as the other optimizers
-- **Rebalancing** and **Trading cost** come from Portfolio Inputs: each yearly switch of allocation pays the trading cost on what it buys and sells, and *Quarterly* also rebalances to target inside each hold year
+- **Risk preference `w`** and **Max allocation / ETF** — same semantics as the other optimizers
+- **Rebalance** and **Cost** come from the top bar: each yearly switch of allocation pays the trading cost on what it buys and sells, and *Quarterly* also rebalances to target inside each hold year
 - **Lookback Window** — training length per step
 - **Universe Mode**:
   - **Fixed** (default) — the simulation starts at the first January where **every** selected ETF has full lookback history (all 14 selected with a 60-month lookback → Jan 2017). The universe is constant across the curve, so results are directly comparable.
@@ -187,11 +205,13 @@ Controls:
   - **Momentum** — 100% in the prior calendar year's best-performing eligible ETF, rotated annually
   - **Static optimum (hindsight — not investable)** — a single optimization over the full evaluation span held buy & hold; an upper reference, not a strategy
 
-Outputs: the equity-curve chart (linear/log toggle, $100K normalized), a summary table (CAGR, max drawdown, volatility, Sharpe, score, final value — sorted by score) with the **average one-way turnover per rebalance** and any trading costs paid, the rebalance-month sensitivity table described below, and a per-step table showing each year's training window, eligible universe size, chosen allocation, hold-period return, and running value. The final year is truncated at the last data month and labeled *(partial)*.
+Outputs: the equity-curve chart (linear/log toggle, $100K normalized), a summary table (CAGR, max drawdown, volatility, Sharpe, score, final value — sorted by score) with the **average one-way turnover per rebalance** and any trading costs paid, the rebalance-month sensitivity table described below, and a per-step table showing each year's training window, eligible universe size, chosen allocation, hold-period return, and running value. The final year is truncated at the last data month and labeled *(partial)*. The latest step's allocation is previewed as scenario **B**; **Apply Latest Allocation** makes it the active portfolio.
+
+The **Out-of-sample check** under the Universe table keeps the headline of the latest run in view: how many of the twelve rebalance months beat equal weight, the median scores, and a small bar for each month (amber above the line beat equal weight, red below did not).
 
 **Rebalance-month sensitivity.** A single January-anchored path is one draw: re-optimizing in a different month can give a very different result from the same method. So the run is repeated eleven more times with the rebalance month shifted to February … December, and all twelve are compared over the span they share, each against equal weight rebalanced in that same month. The table shows every month plus the range, the median, and how many of the twelve beat equal weight. It is skipped when the shared span would be under two years.
 
-**Do not expect the walk-forward strategy to beat equal weight.** With all 14 ETFs selected (`w=1`, 60-month lookback, buy & hold, data through Nov 2026) the January run scores 0.75 against 0.64 for annually rebalanced equal weight — but across the twelve rebalance months the score ranges from 0.28 to 0.78 with a median of 0.56, and beats equal weight in 5 of 12. January is close to the luckiest month. That is the point of the tab: the optimizer describes the past; it does not predict. Results are deterministic — the same inputs give the same numbers every run.
+**Do not expect the walk-forward strategy to beat equal weight.** With all 14 ETFs selected (`w=1`, 60-month lookback, buy & hold, data through Nov 2026) the January run scores 0.75 against 0.64 for annually rebalanced equal weight — but across the twelve rebalance months the score ranges from 0.28 to 0.78 with a median of 0.56, and beats equal weight in 5 of 12. January is close to the luckiest month. That is the point of the mode: the optimizer describes the past; it does not predict. Results are deterministic — the same inputs give the same numbers every run.
 
 ---
 
@@ -216,7 +236,7 @@ It is also a single-event statistic — one bad stretch sets it — which makes 
 
 ### Weight Model
 
-The app uses **integer percentage weights** summing to 100%, while keeping a **$100K notional starting portfolio** so backtest outputs remain intuitive in dollars. Whether those weights are held fixed or allowed to drift is the **Rebalancing** setting (see 1b).
+The app uses **integer percentage weights** (equal-weight resets and optimizer results always sum to 100%; typed weights may not, and the Universe panel says so when they do not), while keeping a **$100K notional starting portfolio** so backtest outputs remain intuitive in dollars. Whether those weights are held fixed or allowed to drift is the **Rebalancing** setting (see 1b).
 
 ### Allocation Constraints
 
@@ -234,7 +254,7 @@ The main backtest period and the optimizer training period are intentionally sep
 - The main `Start Month/Year` defines the portfolio evaluation period shown in charts and tables
 - `Optimizer Start` plus `Optimization Window` define the in-sample range used for optimization scoring
 - This makes it possible to optimize on a later subset of history and then inspect how the resulting allocation behaves on the broader backtest window
-- The **Walk-Forward tab** automates this discipline: every allocation it holds was optimized only on data available before the hold period began
+- The **Walk-forward mode** automates this discipline: every allocation it holds was optimized only on data available before the hold period began
 
 ### Overfitting Risk
 
