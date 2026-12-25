@@ -18,9 +18,10 @@
     --line-strong: #3A3F48;
     --txt: #ECEAE4;
     --txt-dim: #A6ABB3;
-    --amber: #F5B84A;
-    --amber-hi: #FFD587;
-    --amber-soft: rgba(245,184,74,0.12);
+    --accent: #7AA5F2;
+    --accent-hi: #A5C2F8;
+    --accent-soft: rgba(122,165,242,0.13);
+    --warn: #D2B06E;
     --neg: #FF8F73;
     --pos: #9AD9B9;
     --r: 8px;
@@ -47,13 +48,14 @@
   button, select, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
-  :is(button, select, input, a, [tabindex]):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  :is(button, select, input, a, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mono, .tbl td, .tbl tfoot th { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .muted { color: var(--txt-dim); }
   /* Sign and the negative colour carry direction; gains stay in the text colour. */
   .green, .blue { color: var(--txt); }
   .red { color: var(--neg); }
-  .amber { color: var(--amber); }
+  .amber { color: var(--warn); }
+  .accent { color: var(--accent); }
   .insight-row .green { color: var(--pos); }
 
   /* ── Top bar ─────────────────────────────────────── */
@@ -75,7 +77,7 @@
     font-family: var(--mono); font-size: 12px; font-weight: 600;
   }
   .chip-a { background: var(--txt); }
-  .chip-b { background: var(--amber); }
+  .chip-b { background: var(--accent); }
   .tag {
     font-size: 11px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: 3px;
     color: var(--txt-dim); white-space: nowrap;
@@ -91,8 +93,8 @@
   select:hover, input[type="number"]:hover { border-color: var(--line-strong); }
   input[type="number"] { text-align: right; font-family: var(--mono); }
   #tradeCostBps { width: 60px; }
-  input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--amber); }
-  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
+  input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--accent); }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
 
   /* ── Saved setups ────────────────────────────────── */
   .setups {
@@ -121,7 +123,7 @@
   }
   .dialog fieldset { border: 0; min-width: 0; }
   .dialog fieldset label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
-  .dialog input[type="radio"] { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
+  .dialog input[type="radio"] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
   .dialog-note, .dialog-error { font-size: 12px; line-height: 1.45; }
   .dialog-note { color: var(--txt-dim); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -140,7 +142,7 @@
     content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; border-radius: 2px;
     background: transparent; transition: background .15s;
   }
-  .pane-divider:hover::after, .pane-divider.is-active::after { background: var(--amber); }
+  .pane-divider:hover::after, .pane-divider.is-active::after { background: var(--accent); }
   .rail-right { grid-area: right; min-width: 0; }
   .rail, .center { display: flex; flex-direction: column; gap: 12px; }
   .rail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -161,10 +163,10 @@
   }
   .btn:hover:not(:disabled) { background: var(--raised); border-color: var(--line-strong); }
   .run-btn, .apply-btn {
-    height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--amber);
-    color: #14110A; font-size: 14px; font-weight: 600;
+    height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--accent);
+    color: #0B1220; font-size: 14px; font-weight: 600;
   }
-  .run-btn:hover:not(:disabled), .apply-btn:hover:not(:disabled) { background: var(--amber-hi); }
+  .run-btn:hover:not(:disabled), .apply-btn:hover:not(:disabled) { background: var(--accent-hi); }
   .apply-btn { width: 100%; }
   .clear-btn { height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; font-size: 13px; font-weight: 500; }
   .clear-btn:hover { background: var(--raised); }
@@ -222,8 +224,8 @@
   tbody tr:hover > * { background: var(--raised); }
   tr.portfolio-row > * { background: var(--raised); font-weight: 600; }
   tr.selectable-row { cursor: pointer; }
-  tr.is-selected > * { background: var(--amber-soft); }
-  tr.is-selected > :first-child { box-shadow: inset 2px 0 0 var(--amber); }
+  tr.is-selected > * { background: var(--accent-soft); }
+  tr.is-selected > :first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .table-wrap { display: flex; flex-direction: column; min-width: 0; }
   .table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-right: 12px; }
   .table-title { padding: 12px 12px 10px; font-size: 13px; font-weight: 600; }
@@ -244,10 +246,10 @@
   .u-tk { font-family: var(--mono); font-weight: 600; }
   .w-in { width: 52px; height: 32px !important; padding: 0 6px !important; border-radius: 4px !important; background: var(--bg) !important; }
   .u-row.is-off .u-tk, .u-row.is-off td { color: var(--txt-dim); }
-  .u-row.is-amber .u-tk { color: var(--amber); }
+  .u-row.is-amber .u-tk { color: var(--warn); }
   .u-row.is-amber td { color: var(--txt-dim); font-family: var(--sans); font-size: 12px; white-space: normal; line-height: 1.3; }
   .u-b { color: var(--txt-dim); }
-  .u-b.has { color: var(--amber); font-weight: 600; }
+  .u-b.has { color: var(--accent); font-weight: 600; }
   .universe tfoot th, .universe tfoot td { background: var(--raised); font-weight: 600; border-bottom: 0; }
   .total-badge { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
   .total-badge.ok { color: var(--txt); }
@@ -260,7 +262,7 @@
   .kpi-row { display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
   .kpi-k { font-size: 12px; color: var(--txt-dim); }
   .kpi-v { font-size: 19px; font-weight: 600; white-space: nowrap; }
-  .kpi-b .kpi-k, .kpi-b .kpi-v { color: var(--amber); }
+  .kpi-b .kpi-k, .kpi-b .kpi-v { color: var(--accent); }
   .kpis.no-b .kpi-b .kpi-k, .kpis.no-b .kpi-b .kpi-v { color: var(--line-strong); }
   .kpi-delta { min-height: 16px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--txt-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -285,7 +287,7 @@
   .ctl { display: flex; flex-direction: column; gap: 2px; }
   .ctl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .ctl-top label { font-size: 13px; font-weight: 500; }
-  .slider-val { font-family: var(--mono); font-size: 12px; color: var(--amber); text-align: right; }
+  .slider-val { font-family: var(--mono); font-size: 12px; color: var(--accent); text-align: right; }
   .ctl-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--txt-dim); }
   .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .field > label, .field > .field-label { font-size: 12px; color: var(--txt-dim); }
@@ -298,7 +300,7 @@
   .run-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .opt-status { font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--txt-dim); }
   .progress-bar { display: none; height: 3px; background: var(--raised); border-radius: 2px; overflow: hidden; }
-  .progress-fill { height: 100%; background: var(--amber); transition: width .2s; }
+  .progress-fill { height: 100%; background: var(--accent); transition: width .2s; }
   .frontier-wrap { border-top: 1px solid var(--line); padding: 12px; }
   .frontier-wrap.off-tab { display: none; }
   .frontier-canvas { position: relative; height: 250px; }
@@ -317,10 +319,10 @@
   .opt-alloc-row { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; }
   .opt-ticker { width: 44px; font-weight: 600; }
   .opt-bar-wrap { flex: 1; height: 8px; background: var(--bg); border-radius: 2px; position: relative; }
-  .opt-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--amber); border-radius: 2px; }
+  .opt-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; }
   .opt-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--txt); }
   .opt-val { width: 66px; text-align: right; color: var(--txt-dim); white-space: nowrap; }
-  .opt-val b { color: var(--amber); font-weight: 600; }
+  .opt-val b { color: var(--accent); font-weight: 600; }
 
   /* ── Out-of-sample check ─────────────────────────── */
   .oos { display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--txt-dim); }
@@ -331,11 +333,11 @@
   .oos-bars::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--txt-dim); }
   .oos-bar { position: relative; }
   .oos-bar i { position: absolute; left: 0; right: 0; display: block; }
-  .oos-bar i.up { bottom: 50%; background: var(--amber); }
+  .oos-bar i.up { bottom: 50%; background: var(--accent); }
   .oos-bar i.down { top: 50%; background: var(--neg); }
   .oos-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; font-family: var(--mono); font-size: 10px; text-align: center; }
-  .link-btn { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; color: var(--amber); font-size: 13px; font-weight: 500; }
-  .link-btn:hover { color: var(--amber-hi); }
+  .link-btn { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 500; }
+  .link-btn:hover { color: var(--accent-hi); }
 
   /* ── Rolling / walk-forward output ───────────────── */
   .analysis-output { display: none; }
@@ -2142,7 +2144,7 @@ function update(){
 // ══════════════════════════════════════════════════
 // MAIN CHART
 // ══════════════════════════════════════════════════
-const CH = {txt: "#ECEAE4", dim: "#A6ABB3", grid: "#22262C", amber: "#F5B84A", neg: "#FF8F73", pos: "#9AD9B9"};
+const CH = {txt: "#ECEAE4", dim: "#A6ABB3", grid: "#22262C", accent: "#7AA5F2", neg: "#FF8F73", pos: "#9AD9B9"};
 const Y_AXIS_WIDTH = 62; // fixed so the growth chart and the drawdown pane under it share an x-axis
 const TOOLTIP_THEME = {backgroundColor: "#1C1F24", borderColor: "#3A3F48", borderWidth: 1, titleColor: "#ECEAE4", bodyColor: "#ECEAE4"};
 const fixedYAxis = {afterFit: s => { s.width = Y_AXIS_WIDTH; }};
@@ -2192,7 +2194,7 @@ function renderMainChart(growthRows, annualRows, active, cand){
     mainChart = new Chart(ctx, {type:"bar",
       data:{labels: annualRows.map(r => r.year), datasets: [
         bar(aName, "Portfolio", CH.txt),
-        ...(cand ? [bar(bName, "B", CH.amber)] : []),
+        ...(cand ? [bar(bName, "B", CH.accent)] : []),
         ...etfs.map(t => bar(t, t, COLORS[t] + "cc")),
       ]},
       options:{responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:"index", intersect:false},
@@ -2223,7 +2225,7 @@ function renderMainChart(growthRows, annualRows, active, cand){
   mainChart = new Chart(ctx, {type:"line",
     data:{labels: growthRows.map(r => r.label), datasets:[
       line(aName, "Portfolio", CH.txt, 2),
-      ...(cand ? [line(bName, "B", CH.amber, 2)] : []),
+      ...(cand ? [line(bName, "B", CH.accent, 2)] : []),
       ...etfs.map(t => line(t, t, COLORS[t], 1.25)),
     ]},
     options:{responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:"index", intersect:false},
@@ -2250,12 +2252,12 @@ function renderDrawdownChart(growthRows, aPath, cand){
     const st = Engine.pathStats(path);
     return `<span><b${cls ? ` class="${cls}"` : ' style="color:var(--txt)"'}>${name} -${st.dd.toFixed(1)}%</b>${st.dd > 0 ? " " + labels[st.ddTrough] : ""}</span>`;
   };
-  document.getElementById("ddHead").innerHTML = `<span>DRAWDOWN FROM PREVIOUS PEAK \u00b7 worst:</span>${aPath ? worst(aPath, "A") : ""}${cand ? worst(cand.path, "B", "amber") : ""}`;
+  document.getElementById("ddHead").innerHTML = `<span>DRAWDOWN FROM PREVIOUS PEAK \u00b7 worst:</span>${aPath ? worst(aPath, "A") : ""}${cand ? worst(cand.path, "B", "accent") : ""}`;
   const set = (label, data, color, fill) => ({label, data, borderColor: color, backgroundColor: fill || color, fill: fill ? "origin" : false, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0.2});
   ddChart = new Chart(document.getElementById("ddChart").getContext("2d"), {type:"line",
     data:{labels, datasets:[
       set("A", aPath ? underwater(aPath) : labels.map(() => 0), CH.txt, "rgba(236,234,228,0.10)"),
-      ...(cand ? [set("B", underwater(cand.path), CH.amber)] : []),
+      ...(cand ? [set("B", underwater(cand.path), CH.accent)] : []),
     ]},
     options:{responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:"index", intersect:false},
       plugins:{legend:{display:false},
@@ -2626,9 +2628,9 @@ function renderFrontier(w, highlighted){
   frontierChart = new Chart(ctx, {type:"scatter",
     data:{datasets:[
       {label:"Sampled", data:points.map(frontierXY), backgroundColor:"rgba(166,171,179,0.28)", borderColor:"rgba(166,171,179,0.28)", borderWidth:0, pointRadius:2, pointHoverRadius:5, order:5},
-      {label:"Efficient frontier", data:frontier.map(frontierXY), backgroundColor:CH.amber, borderColor:CH.amber, pointRadius:2.5, pointHoverRadius:6, showLine:true, borderWidth:1.5, tension:0, order:4},
-      {label:"\u2605 Optimized", data:[frontierXY(optPoint)], backgroundColor:CH.amber, borderColor:CH.amber, borderWidth:2, pointRadius:10, pointHoverRadius:12, pointStyle:"star", order:2},
-      {label:"B (previewed)", data:[selectedPt], backgroundColor:CH.amber, borderColor:"#0C0D0F", borderWidth:2, pointRadius:7, pointHoverRadius:9, order:1},
+      {label:"Efficient frontier", data:frontier.map(frontierXY), backgroundColor:CH.accent, borderColor:CH.accent, pointRadius:2.5, pointHoverRadius:6, showLine:true, borderWidth:1.5, tension:0, order:4},
+      {label:"\u2605 Optimized", data:[frontierXY(optPoint)], backgroundColor:CH.accent, borderColor:CH.accent, borderWidth:2, pointRadius:10, pointHoverRadius:12, pointStyle:"star", order:2},
+      {label:"B (previewed)", data:[selectedPt], backgroundColor:CH.accent, borderColor:"#0C0D0F", borderWidth:2, pointRadius:7, pointHoverRadius:9, order:1},
       {label:"A (active)", data:frontierActivePoint(), backgroundColor:CH.txt, borderColor:"#0C0D0F", borderWidth:2, pointRadius:7, pointHoverRadius:9, pointStyle:"rectRot", order:3}
     ]},
     options:{responsive:true, maintainAspectRatio:false, animation:false, onClick:(evt) => onFrontierClick(evt, ptAllocs, frontier),
@@ -2786,7 +2788,7 @@ function renderRwInsights(results){
       ${rollingTickers.slice().sort((a,b) => avgAlloc[b] - avgAlloc[a]).map(t => `
         <div class="insight-row">
           <span class="i-tk">${t}</span>
-          <div class="stab-bar-wrap"><div class="stab-bar" style="width:${(avgAlloc[t] / maxAvg * 100).toFixed(0)}%;background:var(--amber)"></div></div>
+          <div class="stab-bar-wrap"><div class="stab-bar" style="width:${(avgAlloc[t] / maxAvg * 100).toFixed(0)}%;background:var(--accent)"></div></div>
           <span class="mono" style="min-width:42px;text-align:right">${fmtW(avgAlloc[t])}</span>
         </div>`).join("")}
     </div>

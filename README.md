@@ -71,7 +71,7 @@ The active portfolio always starts from a **$100K notional value** for calculati
 
 - **Set weights** by typing a whole percent in the **A %** column, by clicking **Equal weights**, or by making an optimizer result active. Each 1% is $1,000 of the notional portfolio. The line under the table shows **Allocated** (`$100K · 100%` when the weights total 100) and warns when they total more or less, in which case A invests exactly what is allocated.
 - **A** is named on its chip: *Equal weight*, *Custom weights*, or the optimizer result you made active.
-- **B** is whatever the Optimizer panel is currently previewing: the single-period optimum, a point you clicked on the frontier, a rolling window or the rolling average, or the latest walk-forward allocation. B is always evaluated over the **same backtest period and settings as A**, so the two are directly comparable. It appears in the **B %** column, as an amber chip in the top bar, as an amber line on the chart and drawdown pane, and on the second line of each headline figure.
+- **B** is whatever the Optimizer panel is currently previewing: the single-period optimum, a point you clicked on the frontier, a rolling window or the rolling average, or the latest walk-forward allocation. B is always evaluated over the **same backtest period and settings as A**, so the two are directly comparable. It appears in the **B %** column, as a blue chip in the top bar, as a blue line on the chart and drawdown pane, and on the second line of each headline figure.
 
 The headline figures show A, B and the difference for:
 
@@ -89,7 +89,7 @@ Use the chart tabs:
 - **Annual** — calendar-year return bars. If the start date is not January, the first bar covers only the months from the start date and is labelled, e.g. `2015 (from Jun)`
 - **% Gains** — normalized to 0% at the selected start date
 
-The chart shows **A** (white) and, when there is one, **B** (amber). Tick **Individual ETF lines** to add every invested ETF. The **Linear / Log** toggle applies to Growth and % Gains (log spreads out slower lines that a linear axis crushes against the bottom, and turns equal percentage moves into equal vertical distances); it is hidden on Annual, whose negative values a log axis cannot plot. Under Growth and % Gains, the **drawdown pane** shows how far A and B sat below their previous peak, and names the worst point of each.
+The chart shows **A** (white) and, when there is one, **B** (blue). Tick **Individual ETF lines** to add every invested ETF. The **Linear / Log** toggle applies to Growth and % Gains (log spreads out slower lines that a linear axis crushes against the bottom, and turns equal percentage moves into equal vertical distances); it is hidden on Annual, whose negative values a log axis cannot plot. Under Growth and % Gains, the **drawdown pane** shows how far A and B sat below their previous peak, and names the worst point of each.
 
 Use the detail tables (they describe A):
 
@@ -208,7 +208,7 @@ Controls:
 
 Outputs: the equity-curve chart (linear/log toggle, $100K normalized), a summary table (CAGR, max drawdown, volatility, Sharpe, score, final value — sorted by score) with the **average one-way turnover per rebalance** and any trading costs paid, the rebalance-month sensitivity table described below, and a per-step table showing each year's training window, eligible universe size, chosen allocation, hold-period return, and running value. The final year is truncated at the last data month and labeled *(partial)*. The latest step's allocation is previewed as scenario **B**; **Apply Latest Allocation** makes it the active portfolio.
 
-The **Out-of-sample check** under the Universe table keeps the headline of the latest run in view: how many of the twelve rebalance months beat equal weight, the median scores, and a small bar for each month (amber above the line beat equal weight, red below did not).
+The **Out-of-sample check** under the Universe table keeps the headline of the latest run in view: how many of the twelve rebalance months beat equal weight, the median scores, and a small bar for each month (blue above the line beat equal weight, red below did not).
 
 **Rebalance-month sensitivity.** A single January-anchored path is one draw: re-optimizing in a different month can give a very different result from the same method. So the run is repeated eleven more times with the rebalance month shifted to February … December, and all twelve are compared over the span they share, each against equal weight rebalanced in that same month. The table shows every month plus the range, the median, and how many of the twelve beat equal weight. It is skipped when the shared span would be under two years.
 
