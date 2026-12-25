@@ -94,6 +94,39 @@
   input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--amber); }
   input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
 
+  /* ── Saved setups ────────────────────────────────── */
+  .setups {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  /* The help popover hangs from the bar, not the "?", so it stays on narrow screens. */
+  .setups { position: relative; }
+  .setups .help-tip { position: static; }
+  .setups .help-tip-popup { left: 12px; right: auto; top: 100%; }
+  .setups > label { font-size: 12px; color: var(--txt-dim); }
+  .setups select { width: 340px; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .setups .btn, .setups select { height: 36px; }
+  .setups-status { font-size: 12px; color: var(--txt-dim); min-width: 0; overflow-wrap: anywhere; }
+  .setups-status.is-error, .dialog-error { color: var(--neg); }
+  .dialog {
+    margin: auto; width: min(460px, calc(100vw - 24px)); padding: 16px; color: var(--txt);
+    background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r);
+  }
+  .dialog::backdrop { background: rgba(0,0,0,0.6); }
+  .dialog form { display: flex; flex-direction: column; gap: 12px; }
+  .dialog label, .dialog legend { font-size: 13px; }
+  .dialog input[type="text"] {
+    width: 100%; height: 40px; margin-top: 6px; padding: 0 10px; font-size: 14px;
+    border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised);
+  }
+  .dialog fieldset { border: 0; min-width: 0; }
+  .dialog fieldset label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+  .dialog input[type="radio"] { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
+  .dialog-note, .dialog-error { font-size: 12px; line-height: 1.45; }
+  .dialog-note { color: var(--txt-dim); }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .dialog-actions .run-btn { height: 36px; font-size: 13px; }
+
   /* ── Layout ──────────────────────────────────────── */
   .grid {
     display: grid; align-items: start; padding: 12px;
@@ -417,6 +450,20 @@
       </span>
     </div>
   </header>
+
+  <div class="setups" role="group" aria-label="Saved setups">
+    <label for="setupSelect">Setup</label>
+    <select id="setupSelect" onchange="onSetupSelect()"><option value="">Default settings</option></select>
+    <span class="tag" id="setupEdited" hidden>&bull; edited</span>
+    <button class="btn" type="button" id="setupSaveBtn" onclick="openSaveSetup()">Save as&hellip;</button>
+    <button class="btn" type="button" id="setupUpdateBtn" onclick="updateSetup()" hidden title="Save the active portfolio (A) and the current settings into this setup">Update</button>
+    <button class="btn" type="button" id="setupRenameBtn" onclick="openRenameSetup()" hidden>Rename</button>
+    <button class="btn" type="button" id="setupDeleteBtn" onclick="deleteSetup()" hidden>Delete</button>
+    <span class="help-tip" tabindex="0" role="note" aria-label="Saved setups help">?
+      <span class="help-tip-popup">A setup stores the selected ETFs, their weights, the top-bar settings and every optimizer input. Picking one loads it at once, into A. Optimizer results are not stored, so run the optimizer again after loading. Setups stay in this browser on this device, and clearing site data deletes them.</span>
+    </span>
+    <span class="setups-status" id="setupStatus" role="status"></span>
+  </div>
 
   <div class="grid app-grid">
     <aside class="rail rail-left left-rail">
@@ -884,6 +931,24 @@
   </div>
 </div>
 
+<dialog class="dialog" id="setupDialog" aria-labelledby="setupDialogTitle">
+  <form onsubmit="submitSetupDialog(event)">
+    <h2 id="setupDialogTitle">Save setup</h2>
+    <fieldset id="setupSource">
+      <legend>Which portfolio?</legend>
+      <label><input type="radio" name="setupSource" value="a" onchange="refreshSuggestedName()"><span class="chip chip-a">A</span><span id="setupSourceA"></span></label>
+      <label><input type="radio" name="setupSource" value="b" onchange="refreshSuggestedName()"><span class="chip chip-b">B</span><span id="setupSourceB"></span></label>
+      <p class="dialog-note">Either way, it loads as A. Saving B leaves your screen as it is.</p>
+    </fieldset>
+    <label>Name<input type="text" id="setupName" maxlength="80" autocomplete="off"></label>
+    <p class="dialog-error" id="setupDialogError" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" onclick="document.getElementById('setupDialog').close()">Cancel</button>
+      <button class="run-btn" type="submit" id="setupDialogSubmit">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 // ══════════════════════════════════════════════════
 // DATA SERVICE — abstraction layer for data fetching
@@ -1106,7 +1171,9 @@ function applyRightRailWidth(width, persist=false){
   const {min, max} = getPaneWidthBounds();
   const clamped = Math.max(min, Math.min(max, width));
   document.body.style.setProperty("--right-rail-width", `${clamped}px`);
-  if(persist) window.localStorage.setItem(PANE_STORAGE_KEY, String(Math.round(clamped)));
+  if(persist){
+    try { window.localStorage.setItem(PANE_STORAGE_KEY, String(Math.round(clamped))); } catch { /* storage blocked: the width is just not remembered */ }
+  }
   resizeInteractiveCharts();
 }
 function syncRightRailWidth(){
@@ -1114,7 +1181,8 @@ function syncRightRailWidth(){
     document.body.style.removeProperty("--right-rail-width");
     return;
   }
-  const saved = parseFloat(window.localStorage.getItem(PANE_STORAGE_KEY) || "");
+  let saved = NaN;
+  try { saved = parseFloat(window.localStorage.getItem(PANE_STORAGE_KEY) || ""); } catch { /* storage blocked */ }
   if(Number.isFinite(saved)){
     applyRightRailWidth(saved, false);
     return;
@@ -2068,6 +2136,7 @@ function update(){
   renderDrawdownChart(growthRows, total > 0 ? sim.path : null, cand);
   refreshFrontierActivePoint();
   renderOosCheck();
+  refreshSetupBar();
 }
 
 // ══════════════════════════════════════════════════
@@ -3353,6 +3422,224 @@ function clearWalkforwardAnalysis(){
 }
 
 // ══════════════════════════════════════════════════
+// SAVED SETUPS — storage and validation live in js/setups.js
+// ══════════════════════════════════════════════════
+// Inputs stored in a setup. The ids are part of the saved format: renaming one here
+// makes existing setups fall back to the default for it.
+const SETUP_CONTROLS = [
+  "startMonth", "startYear", "rebalanceFreq", "tradeCostBps",
+  "riskSlider", "maxTickerSlider", "minTickerSlider", "optStartMonth", "optStartYear", "optWindow", "maxDDFilter",
+  "rwRiskSlider", "rwMaxTickerSlider",
+  "wfRiskSlider", "wfMaxTickerSlider", "wfLookback", ...Object.values(WF_BENCH_CHECKBOX)
+];
+let Setups = null;            // js/setups.js, loaded in the init block below
+let setupStore = null;
+let defaultSettings = null;   // what the page starts with when no setup is loaded
+let loadedSetupId = null;     // null: working from the default settings
+let setupDialogState = null;  // {mode: "save", a, b} (settings snapshots) or {mode: "rename", id}
+
+function captureSettings(){
+  return {
+    tickers: getSelectedTickers(),
+    weights: Object.fromEntries(TICKERS.map(t => [t, weights[t] || 0])),
+    label: activeLabel,
+    wfUniverseMode,
+    controls: Object.fromEntries(SETUP_CONTROLS.map(id => {
+      const el = document.getElementById(id);
+      return [id, el.type === "checkbox" ? el.checked : el.value];
+    }))
+  };
+}
+// Read from the HTML defaults, not the live values, which the browser may restore on reload.
+function buildDefaultSettings(){
+  const controls = Object.fromEntries(SETUP_CONTROLS.map(id => {
+    const el = document.getElementById(id);
+    if(el.type === "checkbox") return [id, el.defaultChecked];
+    if(el.tagName === "SELECT") return [id, ([...el.options].find(o => o.defaultSelected) || el.options[0]).value];
+    return [id, el.defaultValue];
+  }));
+  const startIdx = (+controls.startYear - DATA_START_YEAR) * 12 + (+controls.startMonth - DATA_START_MONTH);
+  const tickers = TICKERS.filter(t => tickerAvailableAt(t, startIdx));
+  return {tickers, weights: buildEqualWeights(tickers), label: "Custom weights", wfUniverseMode: "fixed", controls};
+}
+function applySettings(settings){
+  clearOptimizerPreview();
+  clearRollingResults();
+  clearWalkforwardResults();
+  for(const [id, value] of Object.entries(settings.controls)){
+    const el = document.getElementById(id);
+    if(el.type === "checkbox") el.checked = value;
+    else if(el.tagName !== "SELECT" || [...el.options].some(o => o.value === value)) el.value = value;
+    else el.value = defaultSettings.controls[id];
+  }
+  const startIdx = getStartIdx();
+  selectedTickers = new Set(settings.tickers.filter(t => tickerAvailableAt(t, startIdx)));
+  dateDeselectedTickers.clear();
+  weights = Object.fromEntries(TICKERS.map(t => [t, tickerAvailableAt(t, startIdx) ? settings.weights[t] || 0 : 0]));
+  activeLabel = settings.label;
+  setWfUniverseMode(settings.wfUniverseMode, document.getElementById(settings.wfUniverseMode === "dynamic" ? "wfModeDynamic" : "wfModeFixed"));
+  onSliderChange(); onMaxTickerChange(); onMinTickerChange();
+  onRwSliderChange(); onRwMaxTickerChange();
+  onWfSliderChange(); onWfMaxTickerChange();
+  optimizerCleared = rollingCleared = wfCleared = true; // status lines go back to "not run yet"
+  syncPressedStates();
+  update();
+}
+
+const setupDate = ms => new Date(ms).toLocaleDateString(undefined, {year: "numeric", month: "short", day: "numeric"});
+function setSetupStatus(text, isError=false){
+  const el = document.getElementById("setupStatus");
+  el.textContent = text;
+  el.classList.toggle("is-error", isError);
+}
+function setupIsEdited(){
+  const setup = loadedSetupId && setupStore.get(loadedSetupId);
+  const base = setup ? Setups.resolveSettings(setup.settings, defaultSettings, TICKERS).settings : defaultSettings;
+  return !Setups.sameSettings(base, captureSettings());
+}
+function renderSetupOptions(){
+  const setups = setupStore.list();
+  if(!setups.some(s => s.id === loadedSetupId)) loadedSetupId = null;
+  const select = document.getElementById("setupSelect");
+  select.replaceChildren(new Option("Default settings", ""), ...setups.map(s => new Option(`${s.name} \u2014 ${setupDate(s.savedAt)}`, s.id)));
+  refreshSetupBar();
+}
+function refreshSetupBar(){
+  if(!defaultSettings) return;
+  const edited = setupIsEdited();
+  const select = document.getElementById("setupSelect");
+  select.value = loadedSetupId || "";
+  select.title = select.selectedOptions[0] ? select.selectedOptions[0].textContent : "";
+  document.getElementById("setupEdited").hidden = !edited;
+  document.getElementById("setupUpdateBtn").disabled = !edited;
+  ["setupUpdateBtn", "setupRenameBtn", "setupDeleteBtn"].forEach(id => { document.getElementById(id).hidden = !loadedSetupId; });
+}
+// A run reads some inputs up front and shows its result at the end, so settings must not be swapped under it.
+function optimizerIsRunning(){
+  return [["progressBar", "runBtn"], ["rwProgressBar", "rwRunBtn"], ["wfProgressBar", "wfRunBtn"]]
+    .some(([bar, btn]) => document.getElementById(bar).style.display === "block" && document.getElementById(btn).disabled);
+}
+function onSetupSelect(){
+  const id = document.getElementById("setupSelect").value || null;
+  if(optimizerIsRunning()){
+    refreshSetupBar();
+    const wait = "Wait for the optimizer run to finish, then switch setups.";
+    setSetupStatus(wait, true);
+    setTimeout(() => { if(document.getElementById("setupStatus").textContent === wait) setSetupStatus(""); }, 5000);
+    return;
+  }
+  if(setupIsEdited() && !confirm("Discard your unsaved changes and switch?")){ refreshSetupBar(); return; }
+  loadSetup(id);
+}
+function loadSetup(id){
+  const setup = id ? setupStore.get(id) : null;
+  if(id && !setup){
+    renderSetupOptions();
+    setSetupStatus("That setup no longer exists. It may have been deleted in another tab.", true);
+    return;
+  }
+  const {settings, missing} = setup ? Setups.resolveSettings(setup.settings, defaultSettings, TICKERS) : {settings: defaultSettings, missing: []};
+  loadedSetupId = id;
+  preserveScrollDuring(() => applySettings(settings));
+  try { setupStore.setLast(id); } catch { /* loading still worked; it is just not reopened next time */ }
+  setSetupStatus(missing.length ? `Loaded without ${missing.join(", ")}, no longer available here. Check the weights.` : "", missing.length > 0);
+}
+
+function openSetupDialog(title, submitLabel){
+  document.getElementById("setupDialogTitle").textContent = title;
+  document.getElementById("setupDialogSubmit").textContent = submitLabel;
+  document.getElementById("setupDialogError").hidden = true;
+  document.getElementById("setupDialog").showModal();
+  const name = document.getElementById("setupName");
+  name.focus();
+  name.select();
+}
+function openSaveSetup(){
+  const startIdx = getStartIdx();
+  const cand = buildCandidate(startIdx, NUM_MONTHS - startIdx);
+  const a = captureSettings();
+  const b = cand && {...a, weights: Object.fromEntries(TICKERS.map(t => [t, cand.alloc[t] || 0])), label: cand.label};
+  setupDialogState = {mode: "save", a, b, suggested: null};
+  document.getElementById("setupSource").hidden = !b;
+  document.querySelector('input[name="setupSource"][value="a"]').checked = true;
+  document.getElementById("setupSourceA").textContent = `Active portfolio (${activeName()})`;
+  document.getElementById("setupSourceB").textContent = b ? `Preview (${cand.label})` : "";
+  refreshSuggestedName();
+  openSetupDialog("Save setup", "Save");
+}
+function setupDialogSource(){
+  return document.querySelector('input[name="setupSource"]:checked').value === "b" ? "b" : "a";
+}
+// Follows the A / B choice until the user types a name of their own.
+function refreshSuggestedName(){
+  const input = document.getElementById("setupName");
+  if(setupDialogState.suggested !== null && input.value !== setupDialogState.suggested) return;
+  input.value = setupDialogState.suggested = Setups.suggestName(setupDialogState[setupDialogSource()], setupStore.list().map(s => s.name));
+}
+function openRenameSetup(){
+  const setup = setupStore.get(loadedSetupId);
+  if(!setup){ renderSetupOptions(); return; }
+  setupDialogState = {mode: "rename", id: setup.id};
+  document.getElementById("setupSource").hidden = true;
+  document.getElementById("setupName").value = setup.name;
+  openSetupDialog("Rename setup", "Rename");
+}
+function submitSetupDialog(event){
+  event.preventDefault();
+  const name = document.getElementById("setupName").value;
+  const state = setupDialogState;
+  try {
+    let message;
+    if(state.mode === "rename"){
+      message = `Renamed to \u201c${setupStore.rename(state.id, name).name}\u201d.`;
+    } else {
+      const existing = setupStore.findByName(name);
+      if(existing && !confirm(`Replace the saved setup \u201c${existing.name}\u201d?`)) return;
+      const source = setupDialogSource();
+      const setup = setupStore.save(name, state[source]);
+      if(source === "a"){ loadedSetupId = setup.id; setupStore.setLast(setup.id); }
+      message = source === "a" ? `Saved \u201c${setup.name}\u201d.` : `Saved B as \u201c${setup.name}\u201d. Pick it from the list to load it.`;
+    }
+    document.getElementById("setupDialog").close();
+    renderSetupOptions();
+    setSetupStatus(message);
+  } catch(err) {
+    const box = document.getElementById("setupDialogError");
+    box.textContent = err.message;
+    box.hidden = false;
+  }
+}
+function updateSetup(){
+  try {
+    const setup = setupStore.update(loadedSetupId, captureSettings());
+    renderSetupOptions();
+    setSetupStatus(`Updated \u201c${setup.name}\u201d.`);
+  } catch(err) { renderSetupOptions(); setSetupStatus(err.message, true); }
+}
+function deleteSetup(){
+  const setup = setupStore.get(loadedSetupId);
+  if(!setup){ renderSetupOptions(); return; }
+  if(!confirm(`Delete the saved setup \u201c${setup.name}\u201d? This cannot be undone.`)) return;
+  try {
+    setupStore.remove(setup.id);
+    renderSetupOptions();
+    setSetupStatus(`Deleted \u201c${setup.name}\u201d. Its settings are still on screen.`);
+  } catch(err) { setSetupStatus(err.message, true); }
+}
+function initSetups(){
+  setupStore = Setups.createStore(() => window.localStorage);
+  defaultSettings = buildDefaultSettings();
+  const problem = setupStore.problem();
+  const lastId = setupStore.lastId();
+  renderSetupOptions();
+  if(lastId && setupStore.get(lastId)) loadSetup(lastId);
+  if(problem) setSetupStatus(problem, true);
+  // Not every input runs update(), so watch them all to keep the "edited" mark right.
+  ["input", "change", "click"].forEach(type => document.addEventListener(type, refreshSetupBar));
+  window.addEventListener("storage", e => { if(e.key === Setups.STORAGE_KEY || e.key === null) renderSetupOptions(); });
+}
+
+// ══════════════════════════════════════════════════
 // DATA INIT
 // ══════════════════════════════════════════════════
 
@@ -3386,7 +3673,7 @@ function syncPressedStates(){
 document.addEventListener("click", e => { if(e.target.closest(".tab, .toggle-btn, .clear-btn, .link-btn")) syncPressedStates(); });
 
 (async () => {
-  Engine = await import("./js/engine.js");
+  [Engine, Setups] = await Promise.all([import("./js/engine.js"), import("./js/setups.js")]);
   await initData();
   onSliderChange();
   onMaxTickerChange();
@@ -3402,6 +3689,7 @@ document.addEventListener("click", e => { if(e.target.closest(".tab, .toggle-btn
   enforceInceptionConstraints(); // deselect any ETFs that precede the default start date
   syncPressedStates();
   update();
+  initSetups();
 })();
 </script>
 </body>

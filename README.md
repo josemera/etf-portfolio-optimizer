@@ -1,6 +1,6 @@
 # Portfolio Backtest & Optimizer
 
-A self-contained browser tool for backtesting ETF portfolios, selecting an ETF universe visually, exploring the efficient frontier, running rolling-window optimization across historical market regimes, and walk-forward testing the optimizer out-of-sample. Everything runs in-browser off a monthly return dataset (`data/monthly_returns.json`) that a scheduled GitHub Actions job keeps current — any static file server will do (see [Running the Tool](#running-the-tool)). The page (`index.html`) holds the UI; all the calculations live in `js/engine.js`, which has its own test suite (`npm test`).
+A self-contained browser tool for backtesting ETF portfolios, selecting an ETF universe visually, exploring the efficient frontier, running rolling-window optimization across historical market regimes, and walk-forward testing the optimizer out-of-sample. Everything runs in-browser off a monthly return dataset (`data/monthly_returns.json`) that a scheduled GitHub Actions job keeps current — any static file server will do (see [Running the Tool](#running-the-tool)). The page (`index.html`) holds the UI; all the calculations live in `js/engine.js` and the saved-setup storage in `js/setups.js`, both covered by a test suite (`npm test`).
 
 ---
 
@@ -36,6 +36,7 @@ The app's monthly total return data (`data/monthly_returns.json`) covers **Jan 2
 The page is one screen with three columns under a top bar:
 
 - **Top bar** — the scenario chips (**A**, the active portfolio, and **B**, the allocation being previewed), then **Start**, **Rebalance**, **Cost** and the date the data runs through.
+- **Setup bar** — save the current settings under a name and switch between saved setups (see [Save and Switch Setups](#7-save-and-switch-setups)).
 - **Left — Universe** — one row per ETF: a checkbox to include it, its weight in **A** (editable), its weight in **B**, and the fund's own CAGR and max drawdown. Below it, the **Out-of-sample check** summarises the latest walk-forward run.
 - **Centre** — the headline figures for A and B, the chart with its drawdown pane, the output of the rolling and walk-forward modes, and the detail tables.
 - **Right — Optimizer** — three modes (**Single**, **Rolling**, **Walk-forward**), each with its controls, and the result block where a previewed allocation becomes scenario **B**.
@@ -213,6 +214,17 @@ The **Out-of-sample check** under the Universe table keeps the headline of the l
 
 **Do not expect the walk-forward strategy to beat equal weight.** With all 14 ETFs selected (`w=1`, 60-month lookback, buy & hold, data through Nov 2026) the January run scores 0.75 against 0.64 for annually rebalanced equal weight — but across the twelve rebalance months the score ranges from 0.28 to 0.78 with a median of 0.56, and beats equal weight in 5 of 12. January is close to the luckiest month. That is the point of the mode: the optimizer describes the past; it does not predict. Results are deterministic — the same inputs give the same numbers every run.
 
+### 7. Save and Switch Setups
+
+A **setup** is a named snapshot of the selected ETFs, their weights, the top-bar settings and every input in the three optimizer modes.
+
+- **Save as…** suggests a name from the settings, such as `SMH 40 / SCHD 35 / BND 25 · 2012 · Annual`; keep it or type your own. When a **B** is being previewed, choose whether to save **A** (the default) or **B**. Saving B leaves the screen as it is.
+- **Pick a setup** from the list to load it. Its weights always load as **A**. *Default settings* returns to the page's starting point. If you have unsaved changes, marked **• edited**, you are asked before they are discarded.
+- **Update** saves A and the current settings into the loaded setup; **Rename** and **Delete** act on it too.
+- The setup you last loaded, or saved from A, reopens when you return to the page.
+
+Only inputs are saved. Optimizer results are cleared when you switch, so run the optimizer again; and because new monthly data keeps arriving, a setup's figures change over time. Setups are kept in this browser's local storage: they do not follow you to another browser or device, and clearing site data deletes them.
+
 ---
 
 ## Notes
@@ -301,7 +313,7 @@ Chart rendering requires an internet connection to load Chart.js from the Cloudf
 npm test
 ```
 
-runs `test/engine.test.js` against `js/engine.js` with Node's built-in test runner (no extra dependencies). It covers the simulator (buy & hold, rebalancing, trading costs), the risk metrics, the sampler, the efficient-frontier logic and the optimizer. Checks on the real dataset assert properties — same answer every run, limits respected, never beaten by a random portfolio — rather than specific values, so the monthly data refresh cannot break them.
+runs `test/engine.test.js` against `js/engine.js` with Node's built-in test runner (no extra dependencies). It covers the simulator (buy & hold, rebalancing, trading costs), the risk metrics, the sampler, the efficient-frontier logic and the optimizer. Checks on the real dataset assert properties — same answer every run, limits respected, never beaten by a random portfolio — rather than specific values, so the monthly data refresh cannot break them. `test/setups.test.js` covers saving, validating and naming setups.
 
 ## Updating & Validating Data
 
